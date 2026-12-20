@@ -8,6 +8,7 @@ Socle du monolithe modulaire LIAM Groupe, construit avec Spring Boot 3.3 et Java
 - Apache Maven 3.6.3 ou supérieur. Vérifier avec `mvn -version`.
 - Docker pour les services du développement local qui en ont besoin.
 - Accès à PostgreSQL sur Neon pour démarrer l’application. Les tests HTTP de `mvn clean verify` utilisent une configuration autonome.
+- Variables Supabase Auth et Storage pour le lancement de l’application.
 
 ## Build et lancement
 
@@ -15,7 +16,7 @@ Socle du monolithe modulaire LIAM Groupe, construit avec Spring Boot 3.3 et Java
 mvn clean verify
 ```
 
-Configurer les variables décrites dans la section [Connexion Neon](#connexion-neon), puis lancer le profil de développement.
+Configurer les variables décrites dans [Connexion Neon](#connexion-neon) et [Supabase Auth et Storage](#supabase-auth-et-storage), puis lancer le profil de développement.
 
 ```sh
 mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
@@ -67,6 +68,23 @@ ORDER BY installed_rank;
 ```
 
 Toute évolution du schéma passe par un nouveau script `V{n}__{description}.sql` dans `src/main/resources/db/migration/`. Conserver les scripts déjà appliqués et réserver la console Neon à la consultation du schéma.
+
+## Supabase Auth et Storage
+
+Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.
+
+| Variable | Usage |
+| --- | --- |
+| `SUPABASE_URL` | URL HTTPS du projet Supabase. |
+| `SUPABASE_JWKS_URL` | URL publique des clés de signature d’Auth, à `/auth/v1/.well-known/jwks.json`. |
+| `SUPABASE_ANON_KEY` | Clé pour le frontend Next.js uniquement. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clé fournie au processus Spring Boot par son gestionnaire de secrets. |
+
+### Règles Storage
+
+Les buckets `pageant-photos` et `shop-images` sont publics en lecture par URL d’objet. Ils acceptent JPEG, PNG et WebP jusqu’à 5 Mo par fichier. Aucune policy `storage.objects` ne doit accorder l’écriture ou la suppression aux rôles `anon` et `authenticated` dans ces buckets. Le backend effectue ces opérations avec sa clé `service_role`. La création d’un objet échoue si le chemin existe déjà.
+
+`generateSignedUrl` produit une URL de lecture pour la durée demandée. Pour un futur upload direct, le backend pourra autoriser l’opération et choisir le chemin, puis demander un jeton via l’API Supabase `createSignedUploadUrl`. Le frontend enverra ensuite le fichier avec `uploadToSignedUrl`, le chemin, le jeton retourné et le type MIME. Cette opération utilise sa clé `anon`.
 
 ## Structure et conventions
 

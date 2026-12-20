@@ -26,6 +26,11 @@ spring:
     baseline-on-migrate: false
     locations: classpath:db/migration
 
+supabase:
+  url: ${SUPABASE_URL}
+  jwks-url: ${SUPABASE_JWKS_URL}
+  service-role-key: ${SUPABASE_SERVICE_ROLE_KEY}
+
 management:
   endpoints:
     web:

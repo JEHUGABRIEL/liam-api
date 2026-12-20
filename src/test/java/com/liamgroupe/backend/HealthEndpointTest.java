@@ -15,6 +15,9 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 @SpringBootTest(webEnvironment = RANDOM_PORT, properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
         "spring.flyway.enabled=false",
+        "supabase.url=https://example.supabase.co",
+        "supabase.jwks-url=https://example.supabase.co/auth/v1/.well-known/jwks.json",
+        "supabase.service-role-key=storage-test-key",
         "spring.security.user.name=health-test",
         "spring.security.user.password=health-test-password"
 })
