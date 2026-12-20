@@ -31,6 +31,13 @@ supabase:
   jwks-url: ${SUPABASE_JWKS_URL}
   service-role-key: ${SUPABASE_SERVICE_ROLE_KEY}
 
+liam:
+  whatsapp:
+    shop:
+      number: ${LIAM_WHATSAPP_SHOP_NUMBER:}
+    restaurant:
+      number: ${LIAM_WHATSAPP_RESTAURANT_NUMBER:}
+
 management:
   endpoints:
     web:

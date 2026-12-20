@@ -86,6 +86,14 @@ Les buckets `pageant-photos` et `shop-images` sont publics en lecture par URL d�
 
 `generateSignedUrl` produit une URL de lecture pour la durée demandée. Pour un futur upload direct, le backend pourra autoriser l’opération et choisir le chemin, puis demander un jeton via l’API Supabase `createSignedUploadUrl`. Le frontend enverra ensuite le fichier avec `uploadToSignedUrl`, le chemin, le jeton retourné et le type MIME. Cette opération utilise sa clé `anon`.
 
+## Noyau partagé
+
+Les slices peuvent utiliser `WhatsAppLinkBuilder` avec les propriétés `liam.whatsapp.shop.number` et `liam.whatsapp.restaurant.number`. Fournir les numéros au format international via les variables décrites dans [.env.example](.env.example).
+
+`OrderNumberGenerator` produit un numéro candidat au format `PREFIX-YYYYMMDD-XXXX` avec une date UTC. Les futurs tickets shop et restaurant devront appliquer une contrainte unique et réessayer l’insertion en cas de collision.
+
+Les erreurs HTTP exposent `timestamp`, `status`, `code`, `message` et `path`. Pour la validation de champs, `fieldErrors` contient des objets avec `field` et `message`. Le `traceId` reste dans les logs.
+
 ## Structure et conventions
 
 ```text
