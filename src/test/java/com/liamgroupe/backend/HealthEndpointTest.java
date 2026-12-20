@@ -13,6 +13,8 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 
 @ActiveProfiles("prod")
 @SpringBootTest(webEnvironment = RANDOM_PORT, properties = {
+        "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
+        "spring.flyway.enabled=false",
         "spring.security.user.name=health-test",
         "spring.security.user.password=health-test-password"
 })

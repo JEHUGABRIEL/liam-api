@@ -6,12 +6,18 @@ Socle du monolithe modulaire LIAM Groupe, construit avec Spring Boot 3.3 et Java
 
 - JDK 21. Vérifier avec `java -version`.
 - Apache Maven 3.6.3 ou supérieur. Vérifier avec `mvn -version`.
-- Docker pour les services du développement local. Le squelette démarre sans conteneur ni base de données.
+- Docker pour les services du développement local qui en ont besoin.
+- Accès à PostgreSQL sur Neon pour démarrer l’application. Les tests HTTP de `mvn clean verify` utilisent une configuration autonome.
 
 ## Build et lancement
 
 ```sh
 mvn clean verify
+```
+
+Configurer les variables décrites dans la section [Connexion Neon](#connexion-neon), puis lancer le profil de développement.
+
+```sh
 mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
@@ -22,6 +28,45 @@ java -jar target/liam-api-0.1.0-SNAPSHOT.jar --spring.profiles.active=prod
 ```
 
 Dans les deux profils, `GET http://localhost:8080/api/health` répond avec un statut HTTP 200 et le JSON `{"status":"UP"}` lorsque l’application est opérationnelle. En production, c’est la seule route Actuator exposée.
+
+## Connexion Neon
+
+Utiliser `liam-groupe-dev` en développement et `liam-groupe-prod` en production. Chaque projet utilise PostgreSQL 16 et possède sa propre base `liam_groupe` et son propre rôle `liam_backend`.
+
+Dans Neon, ouvrir **Connect**, sélectionner la base et le rôle, puis relever les hôtes **Pooled** et **Direct**. Renseigner les variables d’environnement du processus à partir de [.env.example](.env.example).
+
+| Variable | Valeur |
+| --- | --- |
+| `DB_URL` | URL JDBC de l’hôte Pooled (`-pooler`), port 5432, avec `sslmode=require`. |
+| `DB_MIGRATION_URL` | URL JDBC de l’hôte Direct, port 5432, avec `sslmode=require`. Flyway utilise cette connexion. |
+| `DB_USERNAME` | `liam_backend`. |
+| `DB_PASSWORD` | Mot de passe du rôle dans le projet sélectionné. |
+
+Fournir le mot de passe depuis le gestionnaire de secrets de l’environnement ou le conserver dans le fichier local `.env` ignoré par Git. Si tu utilises ce fichier, charger ses valeurs dans l’environnement du terminal avant de lancer Spring Boot ou Maven.
+
+Pour ouvrir une session SQL avec `psql`, utiliser l’hôte Direct. `-W` demande le mot de passe sans le placer dans la commande.
+
+```sh
+psql -W "host=ep-example.eu-central-1.aws.neon.tech port=5432 dbname=liam_groupe user=liam_backend sslmode=require"
+```
+
+## Migrations Flyway
+
+Au démarrage, Flyway applique les migrations en attente, puis Hibernate valide le schéma avec `ddl-auto: validate`. La migration V1 initialise l’historique Flyway. Consulter l’état des migrations pour l’environnement actuellement chargé avec cette commande.
+
+```sh
+mvn flyway:info
+```
+
+La console SQL Neon permet de consulter la version enregistrée.
+
+```sql
+SELECT version, description, success
+FROM public.flyway_schema_history
+ORDER BY installed_rank;
+```
+
+Toute évolution du schéma passe par un nouveau script `V{n}__{description}.sql` dans `src/main/resources/db/migration/`. Conserver les scripts déjà appliqués et réserver la console Neon à la consultation du schéma.
 
 ## Structure et conventions
 
