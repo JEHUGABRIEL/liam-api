@@ -26,6 +26,13 @@ spring:
     baseline-on-migrate: false
     locations: classpath:db/migration
 
+liam:
+  whatsapp:
+    shop:
+      number: ${LIAM_WHATSAPP_SHOP_NUMBER:}
+    restaurant:
+      number: ${LIAM_WHATSAPP_RESTAURANT_NUMBER:}
+
 management:
   endpoints:
     web:

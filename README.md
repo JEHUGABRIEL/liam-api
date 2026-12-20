@@ -68,6 +68,14 @@ ORDER BY installed_rank;
 
 Toute évolution du schéma passe par un nouveau script `V{n}__{description}.sql` dans `src/main/resources/db/migration/`. Conserver les scripts déjà appliqués et réserver la console Neon à la consultation du schéma.
 
+## Noyau partagé
+
+Les slices peuvent utiliser `WhatsAppLinkBuilder` avec les propriétés `liam.whatsapp.shop.number` et `liam.whatsapp.restaurant.number`. Fournir les numéros au format international via les variables décrites dans [.env.example](.env.example).
+
+`OrderNumberGenerator` produit un numéro candidat au format `PREFIX-YYYYMMDD-XXXX` avec une date UTC. Les futurs tickets shop et restaurant devront appliquer une contrainte unique et réessayer l’insertion en cas de collision.
+
+Les erreurs HTTP exposent `timestamp`, `status`, `code`, `message` et `path`. Pour la validation de champs, `fieldErrors` contient des objets avec `field` et `message`. Le `traceId` reste dans les logs.
+
 ## Structure et conventions
 
 ```text
