@@ -80,6 +80,10 @@ Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les
 | `SUPABASE_ANON_KEY` | Clé pour le frontend Next.js uniquement. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clé fournie au processus Spring Boot par son gestionnaire de secrets. |
 
+### Authentification de l’API
+
+Les appels aux routes protégées envoient le JWT de session Supabase dans `Authorization: Bearer <token>`. Spring vérifie la signature ES256 avec le JWKS, l’émetteur `<SUPABASE_URL>/auth/v1`, l’audience `authenticated` et l’expiration. L’accès à `/api/admin/**` exige `app_metadata.role=admin`. Les réponses 401 et 403 utilisent le contrat du noyau partagé.
+
 ### Règles Storage
 
 Les buckets `pageant-photos` et `shop-images` sont publics en lecture par URL d’objet. Ils acceptent JPEG, PNG et WebP jusqu’à 5 Mo par fichier. Aucune policy `storage.objects` ne doit accorder l’écriture ou la suppression aux rôles `anon` et `authenticated` dans ces buckets. Le backend effectue ces opérations avec sa clé `service_role`. La création d’un objet échoue si le chemin existe déjà.

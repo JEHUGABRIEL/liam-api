@@ -48,14 +48,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiError> forbidden(AccessDeniedException error, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(errors.create(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Accès refusé.", request));
+                .body(errors.forbidden(request));
     }
 
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ApiError> unauthorized(AuthenticationException error, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-                .body(errors.create(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED", "Authentification requise.", request));
+                .body(errors.unauthorized(request));
     }
 
     @ExceptionHandler(Exception.class)

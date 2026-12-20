@@ -34,7 +34,7 @@ public class CurrentUserProvider {
         return Optional.empty();
     }
 
-    private static Optional<UUID> parseUuid(String subject) {
+    static Optional<UUID> parseUuid(String subject) {
         if (subject == null) {
             return Optional.empty();
         }

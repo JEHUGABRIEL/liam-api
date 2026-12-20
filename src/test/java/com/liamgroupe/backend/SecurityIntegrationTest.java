@@ -1,0 +1,254 @@
+package com.liamgroupe.backend;
+
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.ECDSASigner;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.ECKey;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestComponent;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+
+import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.http.HttpHeaders.SET_COOKIE;
+import static org.springframework.http.HttpHeaders.WWW_AUTHENTICATE;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@ActiveProfiles("prod")
+@SpringBootTest(properties = {
+        "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
+        "spring.flyway.enabled=false",
+        "supabase.url=https://example.supabase.co",
+        "supabase.service-role-key=storage-test-key"
+})
+@AutoConfigureMockMvc
+@Import(SecurityIntegrationTest.TestEndpoints.class)
+class SecurityIntegrationTest {
+
+    private static final String ISSUER = "https://example.supabase.co/auth/v1";
+    private static final String JWKS_PATH = "/auth/v1/.well-known/jwks.json";
+    private static final String SUBJECT = "3e709c2a-6c76-4542-8754-d0a3011c746f";
+    private static final String PROTECTED = "/api/test-protected";
+    private static final String ADMIN = "/api/admin/test-protected";
+
+    private static final ECKey EC_KEY;
+    private static final RSAKey RSA_KEY;
+    private static final HttpServer JWKS_SERVER;
+
+    static {
+        try {
+            EC_KEY = new ECKeyGenerator(Curve.P_256).keyID("test-es256").generate();
+            RSA_KEY = new RSAKeyGenerator(2048).keyID("test-rs256").generate();
+            byte[] keys = new JWKSet(List.of(EC_KEY.toPublicJWK(), RSA_KEY.toPublicJWK()))
+                    .toString().getBytes(StandardCharsets.UTF_8);
+            JWKS_SERVER = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            JWKS_SERVER.createContext(JWKS_PATH, exchange -> {
+                try (exchange) {
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, keys.length);
+                    exchange.getResponseBody().write(keys);
+                }
+            });
+            JWKS_SERVER.start();
+        } catch (Exception error) {
+            throw new ExceptionInInitializerError(error);
+        }
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @DynamicPropertySource
+    static void configureJwks(DynamicPropertyRegistry registry) {
+        registry.add("supabase.jwks-url",
+                () -> "http://127.0.0.1:" + JWKS_SERVER.getAddress().getPort() + JWKS_PATH);
+    }
+
+    @AfterAll
+    static void stopJwksServer() {
+        JWKS_SERVER.stop(0);
+    }
+
+    @Test
+    void exposesTheExactHealthResponseWithoutAuthentication() throws Exception {
+        mvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"status\":\"UP\"}", true))
+                .andExpect(header().doesNotExist(SET_COOKIE));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api", "/api/info", "/actuator", "/actuator/health",
+            "/api/health/liveness", "/api/health/readiness"})
+    void hidesTheOtherActuatorRoutes(String path) throws Exception {
+        mvc.perform(get(path).header(AUTHORIZATION, bearer("user")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void acceptsTheUserTokenOnAnAuthenticatedRouteWithoutCreatingASession() throws Exception {
+        mvc.perform(get(PROTECTED).header(AUTHORIZATION, bearer("user")))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist(SET_COOKIE));
+    }
+
+    @Test
+    void deniesTheUserOnTheAdminRouteWithTheSharedContract() throws Exception {
+        mvc.perform(get(ADMIN).header(AUTHORIZATION, bearer("user")))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string(WWW_AUTHENTICATE, startsWith("Bearer")))
+                .andExpect(jsonPath("$.timestamp").isString())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
+                .andExpect(jsonPath("$.message").value("Accès refusé."))
+                .andExpect(jsonPath("$.path").value(ADMIN));
+    }
+
+    @Test
+    void acceptsAnAdminFromTrustedAppMetadata() throws Exception {
+        mvc.perform(get(ADMIN).header(AUTHORIZATION, bearer("admin")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsAnAbsentOrMalformedBearerToken() throws Exception {
+        mvc.perform(get(PROTECTED))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(WWW_AUTHENTICATE, startsWith("Bearer")))
+                .andExpect(jsonPath("$.timestamp").isString())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
+                .andExpect(jsonPath("$.message").value("Authentification requise."))
+                .andExpect(jsonPath("$.path").value(PROTECTED));
+        mvc.perform(get(PROTECTED).header(AUTHORIZATION, "Bearer not.a.jwt"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void rejectsAnExpiredToken() throws Exception {
+        var expired = claims(ISSUER, "authenticated", "authenticated", Instant.now().minusSeconds(1)).build();
+        mvc.perform(get(PROTECTED).header(AUTHORIZATION, signEs256(expired)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsOtherIssuersAudiencesAndServiceRoles() throws Exception {
+        Instant future = Instant.now().plusSeconds(120);
+        List<JWTClaimsSet> invalid = List.of(
+                claims("https://other.supabase.co/auth/v1", "authenticated", "authenticated", future).build(),
+                claims(ISSUER, "anon", "authenticated", future).build(),
+                claims(ISSUER, "authenticated", "service_role", future).build());
+        for (JWTClaimsSet token : invalid) {
+            mvc.perform(get(PROTECTED).header(AUTHORIZATION, signEs256(token)))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void rejectsRs256EvenWhenThePublicKeyIsPresentInTheJwks() throws Exception {
+        JWTClaimsSet claims = claims(ISSUER, "authenticated", "authenticated", Instant.now().plusSeconds(120)).build();
+        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(RSA_KEY.getKeyID()).build(), claims);
+        jwt.sign(new RSASSASigner(RSA_KEY));
+
+        mvc.perform(get(PROTECTED).header(AUTHORIZATION, "Bearer " + jwt.serialize()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ignoresUserEditableMetadataWhenAssigningRoles() throws Exception {
+        var claims = claims(ISSUER, "authenticated", "authenticated", Instant.now().plusSeconds(120))
+                .claim("user_metadata", Map.of("role", "admin"))
+                .build();
+
+        mvc.perform(get(ADMIN).header(AUTHORIZATION, signEs256(claims)))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/shop/orders/ORD-1", "/api/restaurant/orders/ORD-1",
+            "/api/pageant/editions/current", "/api/pageant/editions/current/contestants", "/api/fitness/plans"})
+    void allowsOnlyThePublicGetRoutes(String path) throws Exception {
+        mvc.perform(get(path)).andExpect(status().isOk());
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/shop/orders/guest", "/api/restaurant/orders/guest", "/api/pageant/register"})
+    void allowsThePublicPostRoutes(String path) throws Exception {
+        mvc.perform(post(path)).andExpect(status().isOk());
+    }
+
+    @Test
+    void keepsPotentialAuthRoutesProtected() throws Exception {
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    private static String bearer(String appRole) throws Exception {
+        return signEs256(claims(ISSUER, "authenticated", "authenticated", Instant.now().plusSeconds(120))
+                .claim("app_metadata", Map.of("role", appRole))
+                .build());
+    }
+
+    private static JWTClaimsSet.Builder claims(String issuer, String audience, String role, Instant expiry) {
+        return new JWTClaimsSet.Builder().issuer(issuer).subject(SUBJECT).audience(audience)
+                .claim("role", role).issueTime(Date.from(Instant.now().minusSeconds(120)))
+                .expirationTime(Date.from(expiry));
+    }
+
+    private static String signEs256(JWTClaimsSet claims) throws Exception {
+        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(EC_KEY.getKeyID()).build(), claims);
+        jwt.sign(new ECDSASigner(EC_KEY));
+        return "Bearer " + jwt.serialize();
+    }
+
+    @RestController
+    @TestComponent
+    static class TestEndpoints {
+
+        @GetMapping({PROTECTED, ADMIN, "/api/shop/orders/{orderNo}", "/api/restaurant/orders/{orderNo}",
+                "/api/pageant/editions/current", "/api/pageant/editions/current/contestants", "/api/fitness/plans"})
+        String getEndpoint() {
+            return "ok";
+        }
+
+        @PostMapping({"/api/shop/orders/guest", "/api/restaurant/orders/guest", "/api/pageant/register"})
+        String postEndpoint() {
+            return "ok";
+        }
+    }
+}
