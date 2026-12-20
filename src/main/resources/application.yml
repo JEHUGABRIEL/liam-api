@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: liam-api
+  autoconfigure:
+    # Retirer cette exclusion lorsque TICKET-002 configure PostgreSQL.
+    exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+
+management:
+  endpoints:
+    web:
+      base-path: /api
+      discovery:
+        enabled: false
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-components: never
+      show-details: never
