@@ -14,6 +14,8 @@ public interface ShopOrderRepository extends JpaRepository<ShopOrder, Long> {
 
     Optional<ShopOrder> findByOrderNo(String orderNo);
 
+    Optional<ShopOrder> findByOrderNoAndUserIdIsNull(String orderNo);
+
     List<ShopOrder> findByStatusAndCreatedAtBefore(ShopOrderStatus status, LocalDateTime threshold);
 
     Page<ShopOrder> findByStatus(ShopOrderStatus status, Pageable pageable);

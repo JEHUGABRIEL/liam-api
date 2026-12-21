@@ -79,6 +79,8 @@ Charger les variables de **Neon dev**, puis exécuter `mvn flyway:migrate` pour 
 
 `POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.
 
+`GET /api/shop/orders/{orderNo}` permet de suivre une commande invitée sans authentification. La réponse `200 OK` contient uniquement `orderNo`, `status`, `totalAmount`, `createdAt` en UTC et `items` avec `productName`, `quantity` et `unitPrice`. Une référence inconnue ou liée à un compte renvoie le même `404` avec le code `RESOURCE_NOT_FOUND`.
+
 Configurer `LIAM_WHATSAPP_SHOP_NUMBER` avec le numéro international de la boutique. Pour lancer les tests HTTP et PostgreSQL, fournir `SHOP_TEST_DB_URL`, `SHOP_TEST_DB_USERNAME` et `SHOP_TEST_DB_PASSWORD` pour une base PostgreSQL isolée de recette, puis lancer `mvn clean verify`. Flyway initialise cette base et les tests suppriment leurs données de recette.
 
 ## Supabase Auth et Storage

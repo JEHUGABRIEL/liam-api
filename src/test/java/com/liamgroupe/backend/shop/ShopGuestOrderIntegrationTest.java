@@ -28,7 +28,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItems;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,7 +44,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class ShopGuestOrderIntegrationTest {
 
-    private static final String ENDPOINT = "/api/shop/orders/guest";
+    private static final String ORDERS_ENDPOINT = "/api/shop/orders";
+    private static final String ENDPOINT = ORDERS_ENDPOINT + "/guest";
     private final String guestName = "Recette " + UUID.randomUUID();
 
     @Autowired
@@ -108,6 +111,56 @@ class ShopGuestOrderIntegrationTest {
         assertThat((BigDecimal) order.get("total_amount")).isEqualByComparingTo("65000.00");
         assertThat(jdbc.queryForList("SELECT unit_price FROM shop_order_item WHERE order_id = ? ORDER BY id",
                 BigDecimal.class, order.get("id"))).containsExactly(new BigDecimal("25000.00"), new BigDecimal("15000.00"));
+    }
+
+    @Test
+    void returnsOnlyThePublicFieldsForAGuestOrderWithoutAuthentication() throws Exception {
+        String location = send(orderBody(firstProduct)).andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+        assertThat(location).startsWith(ORDERS_ENDPOINT + "/");
+        String orderNo = location.substring(ORDERS_ENDPOINT.length() + 1);
+        jdbc.update("""
+                UPDATE shop_order SET created_at = TIMESTAMP '2025-01-15 10:30:00',
+                    whatsapp_sent_at = TIMESTAMP '2025-01-15 11:00:00', status = 'CONFIRMED'
+                WHERE order_no = ?
+                """, orderNo);
+
+        mvc.perform(get(location)).andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {
+                          "orderNo": "%s",
+                          "status": "CONFIRMED",
+                          "totalAmount": 25000.00,
+                          "createdAt": "2025-01-15T10:30:00Z",
+                          "items": [{"productName": "Produit A", "quantity": 1, "unitPrice": 25000.00}]
+                        }
+                        """.formatted(orderNo), true));
+    }
+
+    @Test
+    void returnsApiErrorForAnUnknownOrderNumber() throws Exception {
+        expectOrderNotFound("ORD-20000101-0000");
+    }
+
+    @Test
+    void returnsTheSameApiErrorForAnOrderLinkedToAnAccount() throws Exception {
+        String orderNo = "ORD-20991231-0102";
+        var order = orders.saveAndFlush(new ShopOrder(orderNo, UUID.randomUUID(), null, null, BigDecimal.ZERO));
+        try {
+            expectOrderNotFound(orderNo);
+        } finally {
+            orders.deleteById(order.getId());
+        }
+    }
+
+    private void expectOrderNotFound(String orderNo) throws Exception {
+        String path = ORDERS_ENDPOINT + "/" + orderNo;
+        mvc.perform(get(path)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.timestamp").isString())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Commande introuvable"))
+                .andExpect(jsonPath("$.path").value(path));
     }
 
     @Test

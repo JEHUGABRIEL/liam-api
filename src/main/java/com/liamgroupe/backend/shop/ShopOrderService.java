@@ -8,6 +8,7 @@ import com.liamgroupe.backend.shared.util.OrderNumberGenerator;
 import com.liamgroupe.backend.shared.util.WhatsAppLinkBuilder;
 import com.liamgroupe.backend.shop.dto.GuestOrderRequest;
 import com.liamgroupe.backend.shop.dto.GuestOrderResponse;
+import com.liamgroupe.backend.shop.dto.ShopOrderPublicResponse;
 import com.liamgroupe.backend.shop.entity.ShopOrder;
 import com.liamgroupe.backend.shop.entity.ShopProduct;
 import com.liamgroupe.backend.shop.repository.ShopOrderRepository;
@@ -19,12 +20,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.net.URI;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -54,6 +57,18 @@ public class ShopOrderService {
         this.transaction = new TransactionTemplate(transactionManager);
         this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.shopWhatsAppNumber = shopWhatsAppNumber;
+    }
+
+    @Transactional(readOnly = true)
+    public ShopOrderPublicResponse findByOrderNo(String orderNo) {
+        ShopOrder order = orders.findByOrderNoAndUserIdIsNull(orderNo)
+                .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable"));
+        var items = order.getItems().stream()
+                .map(item -> new ShopOrderPublicResponse.Item(
+                        item.getProductName(), item.getQuantity(), item.getUnitPrice()))
+                .toList();
+        return new ShopOrderPublicResponse(order.getOrderNo(), order.getStatus(), order.getTotalAmount(),
+                order.getCreatedAt().toInstant(ZoneOffset.UTC), items);
     }
 
     public GuestOrderResponse createGuestOrder(GuestOrderRequest request) {
