@@ -73,6 +73,8 @@ Toute évolution du schéma passe par un nouveau script `V{n}__{description}.sql
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.
 
+Le projet hébergé [liam-groupe](https://supabase.com/dashboard/project/qigssedaoxxjbljylbuq) utilise la connexion par email et mot de passe avec confirmation email. La recette a vérifié le refus d’une connexion avant confirmation, puis l’émission d’un JWT ES256 après confirmation. L’envoi effectif d’un email de confirmation est à vérifier séparément avec le service email de l’environnement.
+
 | Variable | Usage |
 | --- | --- |
 | `SUPABASE_URL` | URL HTTPS du projet Supabase. |
