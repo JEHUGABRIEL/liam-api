@@ -1,11 +1,14 @@
 package com.liamgroupe.backend.shared.util;
 
+import org.springframework.stereotype.Component;
+
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
+@Component
 public final class OrderNumberGenerator {
 
     private final Clock clock;

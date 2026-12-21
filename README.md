@@ -75,6 +75,12 @@ Toute évolution du schéma passe par un nouveau script `V{n}__{description}.sql
 
 Charger les variables de **Neon dev**, puis exécuter `mvn flyway:migrate` pour appliquer V2 et `mvn flyway:info` pour contrôler la version. Au démarrage avec le profil `dev`, Hibernate valide ce schéma. Les entités utilisent `LocalDateTime` en UTC. Les callbacks JPA `@PrePersist` et `@PreUpdate` renseignent les horodatages de création et de modification. Pour une mise à jour SQL directe qui doit être horodatée, la requête renseigne `updated_at`.
 
+### Précommande invitée boutique
+
+`POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.
+
+Configurer `LIAM_WHATSAPP_SHOP_NUMBER` avec le numéro international de la boutique. Pour lancer les tests HTTP et PostgreSQL, fournir `SHOP_TEST_DB_URL`, `SHOP_TEST_DB_USERNAME` et `SHOP_TEST_DB_PASSWORD` pour une base PostgreSQL isolée de recette, puis lancer `mvn clean verify`. Flyway initialise cette base et les tests suppriment leurs données de recette.
+
 ## Supabase Auth et Storage
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.

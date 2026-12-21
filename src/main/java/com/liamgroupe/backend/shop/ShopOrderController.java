@@ -1,0 +1,29 @@
+package com.liamgroupe.backend.shop;
+
+import com.liamgroupe.backend.shop.dto.GuestOrderRequest;
+import com.liamgroupe.backend.shop.dto.GuestOrderResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+
+@RestController
+@RequestMapping("/api/shop/orders")
+public class ShopOrderController {
+
+    private final ShopOrderService orders;
+
+    public ShopOrderController(ShopOrderService orders) {
+        this.orders = orders;
+    }
+
+    @PostMapping("/guest")
+    public ResponseEntity<GuestOrderResponse> createGuestOrder(@Valid @RequestBody GuestOrderRequest request) {
+        GuestOrderResponse response = orders.createGuestOrder(request);
+        return ResponseEntity.created(URI.create("/api/shop/orders/" + response.orderNo())).body(response);
+    }
+}
