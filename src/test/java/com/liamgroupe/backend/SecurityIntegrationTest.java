@@ -16,6 +16,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -62,8 +63,10 @@ class SecurityIntegrationTest {
     private static final String ISSUER = "https://example.supabase.co/auth/v1";
     private static final String JWKS_PATH = "/auth/v1/.well-known/jwks.json";
     private static final String SUBJECT = "3e709c2a-6c76-4542-8754-d0a3011c746f";
+    private static final String EMAIL = "auth-test@example.com";
     private static final String PROTECTED = "/api/test-protected";
     private static final String ADMIN = "/api/admin/test-protected";
+    private static final String ME = "/api/auth/me";
 
     private static final ECKey EC_KEY;
     private static final RSAKey RSA_KEY;
@@ -138,10 +141,16 @@ class SecurityIntegrationTest {
                 .andExpect(jsonPath("$.path").value(ADMIN));
     }
 
-    @Test
-    void acceptsAnAdminFromTrustedAppMetadata() throws Exception {
-        mvc.perform(get(ADMIN).header(AUTHORIZATION, bearer("admin")))
+    @ParameterizedTest
+    @ValueSource(strings = {"admin", "ADMIN"})
+    void usesTheSameTrustedAdminRoleForAuthorizationAndCurrentUser(String role) throws Exception {
+        String token = signEs256(currentUserClaims().claim("email", EMAIL)
+                .claim("app_metadata", Map.of("role", role)).build());
+        mvc.perform(get(ADMIN).header(AUTHORIZATION, token))
                 .andExpect(status().isOk());
+        mvc.perform(get(ME).header(AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
     @Test
@@ -192,11 +201,15 @@ class SecurityIntegrationTest {
     @Test
     void ignoresUserEditableMetadataWhenAssigningRoles() throws Exception {
         var claims = claims(ISSUER, "authenticated", "authenticated", Instant.now().plusSeconds(120))
-                .claim("user_metadata", Map.of("role", "admin"))
+                .claim("user_metadata", Map.of("role", "ADMIN"))
+                .claim("email", EMAIL)
                 .build();
 
         mvc.perform(get(ADMIN).header(AUTHORIZATION, signEs256(claims)))
                 .andExpect(status().isForbidden());
+        mvc.perform(get(ME).header(AUTHORIZATION, signEs256(claims)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("USER"));
     }
 
     @ParameterizedTest
@@ -214,14 +227,57 @@ class SecurityIntegrationTest {
     }
 
     @Test
-    void keepsPotentialAuthRoutesProtected() throws Exception {
-        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    void returnsTheCurrentUsersIdentityFromTheJwt() throws Exception {
+        String token = signEs256(currentUserClaims().claim("email", EMAIL).build());
+
+        mvc.perform(get(ME).header(AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"id":"%s","email":"%s","role":"USER"}
+                        """.formatted(SUBJECT, EMAIL), true));
+    }
+
+    @Test
+    void requiresABearerTokenOnTheCurrentUserRoute() throws Exception {
+        mvc.perform(get(ME))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(WWW_AUTHENTICATE, startsWith("Bearer")))
+                .andExpect(jsonPath("$.timestamp").isString())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
+                .andExpect(jsonPath("$.message").value("Authentification requise."))
+                .andExpect(jsonPath("$.path").value(ME));
+    }
+
+    @Test
+    void rejectsAnExpiredTokenOnTheCurrentUserRoute() throws Exception {
+        var token = claims(ISSUER, "authenticated", "authenticated", Instant.now().minusSeconds(1))
+                .claim("email", EMAIL).build();
+        mvc.perform(get(ME).header(AUTHORIZATION, signEs256(token)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" "})
+    void requiresAnEmailOnlyOnTheCurrentUserRoute(String email) throws Exception {
+        String token = signEs256(currentUserClaims().claim("email", email).build());
+        mvc.perform(get(ME).header(AUTHORIZATION, token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+        mvc.perform(get(PROTECTED).header(AUTHORIZATION, token))
+                .andExpect(status().isOk());
     }
 
     private static String bearer(String appRole) throws Exception {
-        return signEs256(claims(ISSUER, "authenticated", "authenticated", Instant.now().plusSeconds(120))
+        return signEs256(currentUserClaims()
                 .claim("app_metadata", Map.of("role", appRole))
                 .build());
+    }
+
+    private static JWTClaimsSet.Builder currentUserClaims() {
+        return claims(ISSUER, "authenticated", "authenticated", Instant.now().plusSeconds(120));
     }
 
     private static JWTClaimsSet.Builder claims(String issuer, String audience, String role, Instant expiry) {

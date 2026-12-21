@@ -84,7 +84,18 @@ Le projet hébergé [liam-groupe](https://supabase.com/dashboard/project/qigssed
 
 ### Authentification de l’API
 
-Les appels aux routes protégées envoient le JWT de session Supabase dans `Authorization: Bearer <token>`. Spring vérifie la signature ES256 avec le JWKS, l’émetteur `<SUPABASE_URL>/auth/v1`, l’audience `authenticated` et l’expiration. L’accès à `/api/admin/**` exige `app_metadata.role=admin`. Les réponses 401 et 403 utilisent le contrat du noyau partagé.
+Les appels aux routes protégées envoient le JWT de session Supabase dans `Authorization: Bearer <token>`. Spring vérifie la signature ES256 avec le JWKS, l’émetteur `<SUPABASE_URL>/auth/v1`, l’audience `authenticated` et l’expiration. L’accès à `/api/admin/**` exige la valeur `admin` ou `ADMIN` dans `app_metadata.role`. Les réponses 401 et 403 utilisent le contrat du noyau partagé.
+
+#### Tester GET /api/auth/me
+
+1. Connecter un compte de test confirmé via le frontend Supabase et lire `session.access_token`. Avec Postman, envoyer `POST {{SUPABASE_URL}}/auth/v1/token?grant_type=password` avec l’en-tête `apikey: {{SUPABASE_ANON_KEY}}` et un corps JSON contenant `email` et `password`, puis relever `access_token` dans la réponse.
+2. Dans Postman, appeler `GET http://localhost:8080/api/auth/me` avec ce jeton en **Bearer Token**, ou charger le jeton dans `LIAM_USER_JWT` et lancer la commande suivante.
+
+```sh
+curl -H "Authorization: Bearer $LIAM_USER_JWT" http://localhost:8080/api/auth/me
+```
+
+Le statut `200 OK` renvoie l’UUID Supabase, l’email du JWT et le rôle `USER` ou `ADMIN`. Un jeton absent, expiré ou dépourvu d’email reçoit `401 Unauthorized` au format `ApiError`. Garder le jeton de session dans le client de test ou dans l’environnement local.
 
 ### Règles Storage
 

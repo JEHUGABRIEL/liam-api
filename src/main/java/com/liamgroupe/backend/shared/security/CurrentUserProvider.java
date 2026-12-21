@@ -20,6 +20,13 @@ public class CurrentUserProvider {
                 () -> new AuthenticationCredentialsNotFoundException("Authentification requise."));
     }
 
+    public Optional<String> getCurrentUserEmail() {
+        return currentJwt().map(JwtAuthenticationToken::getToken)
+                .map(jwt -> jwt.getClaims().get("email"))
+                .flatMap(email -> email instanceof String value && !value.isBlank()
+                        ? Optional.of(value) : Optional.empty());
+    }
+
     public boolean isAdmin() {
         return currentJwt().stream()
                 .flatMap(authentication -> authentication.getAuthorities().stream())
