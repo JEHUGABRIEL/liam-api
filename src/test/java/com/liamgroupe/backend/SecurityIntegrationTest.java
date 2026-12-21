@@ -1,5 +1,8 @@
 package com.liamgroupe.backend;
 
+import com.liamgroupe.backend.restaurant.RestaurantOrderService;
+import com.liamgroupe.backend.restaurant.repository.RestaurantMenuItemRepository;
+import com.liamgroupe.backend.restaurant.repository.RestaurantOrderRepository;
 import com.liamgroupe.backend.shop.ShopOrderService;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -59,6 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 @Import(SecurityIntegrationTest.TestEndpoints.class)
+@MockBean({RestaurantOrderService.class, RestaurantOrderRepository.class, RestaurantMenuItemRepository.class})
 class SecurityIntegrationTest {
 
     @MockBean
@@ -212,15 +216,15 @@ class SecurityIntegrationTest {
         mvc.perform(post(path)).andExpect(status().isUnauthorized());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"/api/restaurant/orders/guest", "/api/pageant/register"})
-    void allowsThePublicPostRoutes(String path) throws Exception {
-        mvc.perform(post(path)).andExpect(status().isOk());
+    @Test
+    void allowsPublicPageantRegistration() throws Exception {
+        mvc.perform(post("/api/pageant/register")).andExpect(status().isOk());
     }
 
-    @Test
-    void reachesShopGuestOrderValidationWithoutAuthentication() throws Exception {
-        mvc.perform(post("/api/shop/orders/guest").contentType("application/json").content("{}"))
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/shop/orders/guest", "/api/restaurant/orders/guest"})
+    void reachesGuestOrderValidationWithoutAuthentication(String path) throws Exception {
+        mvc.perform(post(path).contentType("application/json").content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
@@ -258,7 +262,7 @@ class SecurityIntegrationTest {
             return "ok";
         }
 
-        @PostMapping({"/api/restaurant/orders/guest", "/api/pageant/register"})
+        @PostMapping("/api/pageant/register")
         String postEndpoint() {
             return "ok";
         }

@@ -87,6 +87,12 @@ Sur **Neon dev**, exécuter `mvn flyway:migrate` pour appliquer V3 et `mvn flywa
 
 Configurer `LIAM_WHATSAPP_SHOP_NUMBER` avec le numéro international de la boutique. Pour lancer les tests HTTP et PostgreSQL, fournir `SHOP_TEST_DB_URL`, `SHOP_TEST_DB_USERNAME` et `SHOP_TEST_DB_PASSWORD` pour une base PostgreSQL isolée de recette, puis lancer `mvn clean verify`. Flyway initialise cette base et les tests suppriment leurs données de recette.
 
+### Précommande invitée OGAB
+
+`POST /api/restaurant/orders/guest` accepte des `items` avec `menuItemId` et `quantity`, les coordonnées `guestName` et `guestPhone`, ainsi qu’un `tableNumber` facultatif. Une table vide est traitée comme absente. Le serveur vérifie la disponibilité du menu, utilise les prix enregistrés et génère un numéro `OGAB-YYYYMMDD-XXXX`.
+
+La réponse `201 Created` fournit `orderNo`, `whatsappUrl` et `totalAmount`, ainsi qu’un en-tête `Location` vers `/api/restaurant/orders/{orderNo}`. Configurer `LIAM_WHATSAPP_RESTAURANT_NUMBER` avec le numéro international OGAB, distinct de celui de la boutique. Le frontend ouvre le lien WhatsApp fourni par le serveur.
+
 ## Supabase Auth et Storage
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.
