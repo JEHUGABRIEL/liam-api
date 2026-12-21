@@ -91,12 +91,13 @@ class ShopGuestOrderIntegrationTest {
     void createsAndPersistsAnAnonymousOrderUsingCatalogPrices() throws Exception {
         var response = send("""
                 {"items":[{"productId":%d,"quantity":2,"unitPrice":1},{"productId":%d,"quantity":1}],
-                 "guestName":"%s","guestPhone":"+236 72 00 00 00","totalAmount":1,"userId":"%s"}
+                 "guestName":"%s","guestPhone":"+236 72 00 00 00","totalAmount":1,"userId":"%s",
+                 "orderNo":"ORD-20000101-0000"}
                 """.formatted(firstProduct, secondProduct, guestName, UUID.randomUUID()))
                 .andExpect(status().isCreated()).andReturn().getResponse();
         var body = json.readTree(response.getContentAsByteArray());
         String number = body.get("orderNo").asText();
-        assertThat(number).matches("ORD-[0-9]{8}-[0-9]{4}");
+        assertThat(number).matches("ORD-[0-9]{8}-[0-9]{4}").isNotEqualTo("ORD-20000101-0000");
         assertThat(response.getHeader("Location")).isEqualTo("/api/shop/orders/" + number);
         assertThat(body.get("totalAmount").decimalValue()).isEqualByComparingTo("65000.00");
         assertThat(URI.create(body.get("whatsappUrl").asText()).getQuery()).contains(number, "Total : 65 000 FCFA");

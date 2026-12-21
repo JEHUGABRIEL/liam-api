@@ -21,9 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.math.BigDecimal;
@@ -34,6 +38,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -156,7 +161,8 @@ class ShopOrderServiceTest {
                 .thenAnswer(call -> call.getArgument(0));
 
         assertThat(service.createGuestOrder(guestRequest(new Item(1L, 1))).orderNo()).isEqualTo("ORD-20250115-0002");
-        verify(transactions, times(2)).getTransaction(any());
+        verify(transactions, times(2)).getTransaction(argThat(definition ->
+                definition.getPropagationBehavior() == TransactionDefinition.PROPAGATION_REQUIRES_NEW));
         verify(transactions).rollback(any());
         verify(transactions).commit(any());
     }
@@ -182,7 +188,13 @@ class ShopOrderServiceTest {
     }
 
     private ShopOrderService service(String whatsappNumber) {
-        return new ShopOrderService(orders, products, numbers, VALIDATORS.getValidator(), transactions, whatsappNumber);
+        var creation = new ShopGuestOrderCreationService(orders, products, numbers, whatsappNumber);
+        var transactionInterceptor = new TransactionInterceptor();
+        transactionInterceptor.setTransactionManager(transactions);
+        transactionInterceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        var proxy = new ProxyFactory(creation);
+        proxy.addAdvice(transactionInterceptor);
+        return new ShopOrderService((ShopGuestOrderCreationService) proxy.getProxy(), VALIDATORS.getValidator());
     }
 
     private static GuestOrderRequest guestRequest(Item... items) {

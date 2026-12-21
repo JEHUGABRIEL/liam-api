@@ -1,6 +1,8 @@
 package com.liamgroupe.backend;
 
 import com.liamgroupe.backend.shop.ShopOrderService;
+import com.liamgroupe.backend.shop.repository.ShopOrderRepository;
+import com.liamgroupe.backend.shop.repository.ShopProductRepository;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.ECDSASigner;
@@ -59,6 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 @Import(SecurityIntegrationTest.TestEndpoints.class)
+@MockBean({ShopOrderRepository.class, ShopProductRepository.class})
 class SecurityIntegrationTest {
 
     @MockBean
