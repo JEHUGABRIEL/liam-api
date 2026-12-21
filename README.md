@@ -69,6 +69,12 @@ ORDER BY installed_rank;
 
 Toute évolution du schéma passe par un nouveau script `V{n}__{description}.sql` dans `src/main/resources/db/migration/`. Conserver les scripts déjà appliqués et réserver la console Neon à la consultation du schéma.
 
+### Schéma boutique V2
+
+`V2__shop_tables.sql` crée les commandes, leurs lignes et le catalogue boutique. La contrainte `idx_shop_order_order_no` garantit l’unicité du numéro et fournit son index. Lorsqu’une commande n’a pas de `user_id`, le nom et le téléphone de l’invité sont requis. Chaque ligne conserve le nom et le prix du produit commandé.
+
+Charger les variables de **Neon dev**, puis exécuter `mvn flyway:migrate` pour appliquer V2 et `mvn flyway:info` pour contrôler la version. Au démarrage avec le profil `dev`, Hibernate valide ce schéma. Les entités utilisent `LocalDateTime` en UTC. Les callbacks JPA `@PrePersist` et `@PreUpdate` renseignent les horodatages de création et de modification. Pour une mise à jour SQL directe qui doit être horodatée, la requête renseigne `updated_at`.
+
 ## Supabase Auth et Storage
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.
