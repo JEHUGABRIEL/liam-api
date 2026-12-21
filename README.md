@@ -75,6 +75,12 @@ Toute évolution du schéma passe par un nouveau script `V{n}__{description}.sql
 
 Charger les variables de **Neon dev**, puis exécuter `mvn flyway:migrate` pour appliquer V2 et `mvn flyway:info` pour contrôler la version. Au démarrage avec le profil `dev`, Hibernate valide ce schéma. Les entités utilisent `LocalDateTime` en UTC. Les callbacks JPA `@PrePersist` et `@PreUpdate` renseignent les horodatages de création et de modification. Pour une mise à jour SQL directe qui doit être horodatée, la requête renseigne `updated_at`.
 
+### Schéma restaurant OGAB V3
+
+`V3__restaurant_tables.sql` crée le menu, les commandes et leurs lignes. Le menu distingue les catégories `PLAT`, `ENTREE`, `DESSERT`, `BOISSON` et `AUTRE`. Les commandes acceptent un numéro de table facultatif et utilisent les statuts restaurant `READY` et `SERVED`. Chaque ligne conserve le nom et le prix du plat ou de la boisson commandés.
+
+Sur **Neon dev**, exécuter `mvn flyway:migrate` pour appliquer V3 et `mvn flyway:info` pour contrôler sa version. Lancer `mvn spring-boot:run` avec le profil `dev` pour valider les mappings Hibernate. Comme pour V2, les entités horodatent les écritures JPA en UTC.
+
 ### Précommande invitée boutique
 
 `POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.
