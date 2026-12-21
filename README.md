@@ -81,6 +81,16 @@ Charger les variables de **Neon dev**, puis exécuter `mvn flyway:migrate` pour 
 
 Configurer `LIAM_WHATSAPP_SHOP_NUMBER` avec le numéro international de la boutique. Pour lancer les tests HTTP et PostgreSQL, fournir `SHOP_TEST_DB_URL`, `SHOP_TEST_DB_USERNAME` et `SHOP_TEST_DB_PASSWORD` pour une base PostgreSQL isolée de recette, puis lancer `mvn clean verify`. Flyway initialise cette base et les tests suppriment leurs données de recette.
 
+### Administration des commandes boutique
+
+Les trois routes exigent un JWT `ROLE_ADMIN`.
+
+- `GET /api/admin/shop/orders` renvoie une page triée par date de création décroissante, puis par identifiant décroissant. Les filtres `status`, `dateFrom` et `dateTo` sont facultatifs. Les dates `YYYY-MM-DD` sont inclusives en UTC. La pagination commence à `page=0`, avec `size=20` par défaut et une taille comprise entre `1` et `100`.
+- `GET /api/admin/shop/orders/{id}` renvoie le détail par identifiant interne, dont les coordonnées de l’invité et les articles.
+- `PATCH /api/admin/shop/orders/{id}/status` accepte un objet comme `{"status":"CONFIRMED"}` et renvoie la commande mise à jour. Une transition interdite renvoie `422`, une commande inconnue `404`, et une requête invalide `400`.
+
+Le parcours nominal est `PENDING_WHATSAPP` → `CONFIRMED` → `PREPARING` → `COMPLETED`. L’annulation est possible jusqu’à la préparation incluse. `COMPLETED` et `CANCELLED` sont terminaux.
+
 ## Supabase Auth et Storage
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.
