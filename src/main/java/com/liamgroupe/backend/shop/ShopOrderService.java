@@ -9,6 +9,7 @@ import com.liamgroupe.backend.shared.util.WhatsAppLinkBuilder;
 import com.liamgroupe.backend.shop.dto.GuestOrderRequest;
 import com.liamgroupe.backend.shop.dto.GuestOrderResponse;
 import com.liamgroupe.backend.shop.entity.ShopOrder;
+import com.liamgroupe.backend.shop.entity.ShopOrderStatus;
 import com.liamgroupe.backend.shop.entity.ShopProduct;
 import com.liamgroupe.backend.shop.repository.ShopOrderRepository;
 import com.liamgroupe.backend.shop.repository.ShopProductRepository;
@@ -19,12 +20,16 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.net.URI;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -144,6 +149,23 @@ public class ShopOrderService {
             }
         }
         return false;
+    }
+
+    @Transactional
+    public List<String> cancelExpiredGuestOrders(LocalDateTime nowUtc, long expirationHours) {
+        LocalDateTime cutoff = nowUtc.minusHours(expirationHours);
+        var candidates = orders.findByStatusAndCreatedAtBefore(ShopOrderStatus.PENDING_WHATSAPP, cutoff).stream()
+                .filter(order -> order.getUserId() == null)
+                .sorted(Comparator.comparing(ShopOrder::getId))
+                .toList();
+
+        List<String> cancelled = new ArrayList<>();
+        for (ShopOrder order : candidates) {
+            if (orders.cancelExpiredGuestOrder(order.getId(), cutoff, nowUtc) == 1) {
+                cancelled.add(order.getOrderNo());
+            }
+        }
+        return List.copyOf(cancelled);
     }
 
     private record OrderLine(ShopProduct product, int quantity) {
