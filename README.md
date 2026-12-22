@@ -89,6 +89,18 @@ Utiliser `findByUserIdAndStatus` avec `ACTIVE`. L’historique des abonnements u
 
 Sur **Neon dev**, exécuter `mvn flyway:migrate` puis `mvn flyway:info` pour contrôler V4. Le profil `dev` valide les mappings Hibernate au démarrage.
 
+### Formules GFitness
+
+`GET /api/fitness/plans` liste les formules actives avec `id`, `name`, `description`, `durationDays` et `price`.
+
+Les routes sous `/api/admin/fitness/plans` exigent `ROLE_ADMIN`.
+
+- `POST /api/admin/fitness/plans` crée une formule active et renvoie `201 Created`.
+- `PUT /api/admin/fitness/plans/{id}` met à jour le nom, la description, la durée et le prix.
+- `PATCH /api/admin/fitness/plans/{id}/active` reçoit `{"active":false}` ou `{"active":true}` pour modifier la visibilité de la formule.
+
+Les réponses admin incluent `active`, `createdAt` et `updatedAt`. Les prix respectent `DECIMAL(12,2)`. Une modification ou une désactivation de formule préserve les conditions des abonnements déjà souscrits.
+
 ### Précommande invitée boutique
 
 `POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.

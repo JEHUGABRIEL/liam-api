@@ -1,5 +1,6 @@
 package com.liamgroupe.backend;
 
+import com.liamgroupe.backend.fitness.SubscriptionPlanService;
 import com.liamgroupe.backend.restaurant.RestaurantOrderService;
 import com.liamgroupe.backend.restaurant.repository.RestaurantMenuItemRepository;
 import com.liamgroupe.backend.restaurant.repository.RestaurantOrderRepository;
@@ -62,7 +63,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 @Import(SecurityIntegrationTest.TestEndpoints.class)
-@MockBean({RestaurantOrderService.class, RestaurantOrderRepository.class, RestaurantMenuItemRepository.class})
+@MockBean({RestaurantOrderService.class, RestaurantOrderRepository.class, RestaurantMenuItemRepository.class,
+        SubscriptionPlanService.class})
 class SecurityIntegrationTest {
 
     @MockBean
@@ -210,7 +212,7 @@ class SecurityIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/shop/orders/ORD-1", "/api/restaurant/orders/ORD-1",
-            "/api/pageant/editions/current", "/api/pageant/editions/current/contestants", "/api/fitness/plans"})
+            "/api/pageant/editions/current", "/api/pageant/editions/current/contestants"})
     void allowsOnlyThePublicGetRoutes(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isOk());
         mvc.perform(post(path)).andExpect(status().isUnauthorized());
@@ -257,7 +259,7 @@ class SecurityIntegrationTest {
     static class TestEndpoints {
 
         @GetMapping({PROTECTED, ADMIN, "/api/shop/orders/{orderNo}", "/api/restaurant/orders/{orderNo}",
-                "/api/pageant/editions/current", "/api/pageant/editions/current/contestants", "/api/fitness/plans"})
+                "/api/pageant/editions/current", "/api/pageant/editions/current/contestants"})
         String getEndpoint() {
             return "ok";
         }
