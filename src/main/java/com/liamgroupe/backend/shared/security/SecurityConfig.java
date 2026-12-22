@@ -75,8 +75,9 @@ public class SecurityConfig {
     JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            boolean administrator = jwt.getClaims().get("app_metadata") instanceof Map<?, ?> metadata
-                    && "admin".equals(metadata.get("role"));
+            Object role = jwt.getClaims().get("app_metadata") instanceof Map<?, ?> metadata
+                    ? metadata.get("role") : null;
+            boolean administrator = "admin".equals(role) || "ADMIN".equals(role);
             return List.of(new SimpleGrantedAuthority(administrator ? "ROLE_ADMIN" : "ROLE_USER"));
         });
         return converter;
