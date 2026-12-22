@@ -126,6 +126,8 @@ Les buckets `pageant-photos` et `shop-images` sont publics en lecture par URL d�
 
 Les slices peuvent utiliser `WhatsAppLinkBuilder` avec les propriétés `liam.whatsapp.shop.number` et `liam.whatsapp.restaurant.number`. Fournir les numéros au format international via les variables décrites dans [.env.example](.env.example).
 
+Les délais d’expiration de la boutique et d’OGAB sont indépendants et valent 24 heures par défaut. Configurer `LIAM_SHOP_GUEST_ORDER_EXPIRATION_HOURS` ou `LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS` pour modifier le délai du parcours correspondant.
+
 `OrderNumberGenerator` produit un numéro candidat au format `PREFIX-YYYYMMDD-XXXX` avec une date UTC. Les futurs tickets shop et restaurant devront appliquer une contrainte unique et réessayer l’insertion en cas de collision.
 
 Les erreurs HTTP exposent `timestamp`, `status`, `code`, `message` et `path`. Pour la validation de champs, `fieldErrors` contient des objets avec `field` et `message`. Le `traceId` reste dans les logs.
