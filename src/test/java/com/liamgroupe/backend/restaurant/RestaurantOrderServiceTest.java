@@ -18,6 +18,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -25,7 +27,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -45,7 +52,7 @@ class RestaurantOrderServiceTest {
     private final OrderNumberGenerator numbers = mock(OrderNumberGenerator.class);
     private final RestaurantOrderService service = new RestaurantOrderService(
             new RestaurantGuestOrderCreationService(orders, menu, numbers, "+236 76 00 00 00"),
-            VALIDATORS.getValidator());
+            VALIDATORS.getValidator(), orders);
 
     @BeforeEach
     void stubOrderNumber() {
@@ -55,6 +62,34 @@ class RestaurantOrderServiceTest {
     @AfterAll
     static void closeValidator() {
         VALIDATORS.close();
+    }
+
+    @ParameterizedTest(name = "{0} vers {1} autorisée = {2}")
+    @MethodSource("statusTransitions")
+    void appliesExactlyTheAllowedOrderStatusTransitions(
+            RestaurantOrderStatus current, RestaurantOrderStatus target, boolean allowed) {
+        var order = new RestaurantOrder(ORDER_NO, null, "Marie Kotto", PHONE, "T5", BigDecimal.ZERO);
+        order.setStatus(current);
+        ReflectionTestUtils.setField(order, "createdAt", LocalDateTime.of(2025, 1, 15, 10, 30));
+        when(orders.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
+
+        if (allowed) {
+            assertThat(service.updateStatus(1L, target).status()).isEqualTo(target);
+            assertThat(order.getStatus()).isEqualTo(target);
+        } else {
+            assertThatThrownBy(() -> service.updateStatus(1L, target))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessageContaining("Transition de " + current + " vers " + target);
+            assertThat(order.getStatus()).isEqualTo(current);
+        }
+    }
+
+    private static Stream<Arguments> statusTransitions() {
+        var allowed = Set.of("PENDING_WHATSAPP:CONFIRMED", "PENDING_WHATSAPP:CANCELLED", "CONFIRMED:PREPARING",
+                "CONFIRMED:CANCELLED", "PREPARING:READY", "PREPARING:CANCELLED", "READY:SERVED", "READY:CANCELLED");
+        return Arrays.stream(RestaurantOrderStatus.values()).flatMap(current ->
+                Arrays.stream(RestaurantOrderStatus.values()).map(target ->
+                        Arguments.of(current, target, allowed.contains(current.name() + ":" + target.name()))));
     }
 
     @Test

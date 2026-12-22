@@ -209,7 +209,7 @@ class SecurityIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/shop/orders/ORD-1", "/api/restaurant/orders/ORD-1",
+    @ValueSource(strings = {"/api/shop/orders/ORD-1",
             "/api/pageant/editions/current", "/api/pageant/editions/current/contestants", "/api/fitness/plans"})
     void allowsOnlyThePublicGetRoutes(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isOk());
@@ -256,7 +256,7 @@ class SecurityIntegrationTest {
     @TestComponent
     static class TestEndpoints {
 
-        @GetMapping({PROTECTED, ADMIN, "/api/shop/orders/{orderNo}", "/api/restaurant/orders/{orderNo}",
+        @GetMapping({PROTECTED, ADMIN, "/api/shop/orders/{orderNo}",
                 "/api/pageant/editions/current", "/api/pageant/editions/current/contestants", "/api/fitness/plans"})
         String getEndpoint() {
             return "ok";
