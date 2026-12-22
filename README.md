@@ -87,6 +87,12 @@ Sur **Neon dev**, exécuter `mvn flyway:migrate` pour appliquer V3 et `mvn flywa
 
 Configurer `LIAM_WHATSAPP_SHOP_NUMBER` avec le numéro international de la boutique. Pour lancer les tests HTTP et PostgreSQL, fournir `SHOP_TEST_DB_URL`, `SHOP_TEST_DB_USERNAME` et `SHOP_TEST_DB_PASSWORD` pour une base PostgreSQL isolée de recette, puis lancer `mvn clean verify`. Flyway initialise cette base et les tests suppriment leurs données de recette.
 
+### Expiration des commandes invitées OGAB
+
+Chaque jour à 2 h 05, heure de Bangui, la tâche OGAB annule les commandes invitées encore `PENDING_WHATSAPP` et strictement plus anciennes que le délai configuré. Les dates sont comparées en UTC. Le délai est de 24 heures par défaut et se règle avec `LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS` (`liam.restaurant.guest-order.expiration-hours`).
+
+Le traitement se fait dans une transaction unique. Les logs indiquent le `traceId` et les références annulées après validation de la transaction.
+
 ### Précommande invitée OGAB
 
 `POST /api/restaurant/orders/guest` accepte des `items` avec `menuItemId` et `quantity`, les coordonnées `guestName` et `guestPhone`, ainsi qu’un `tableNumber` facultatif. Une table composée uniquement d’espaces, y compris insécables, est traitée comme absente. Les coordonnées et le numéro de table doivent tenir sur une seule ligne. Le serveur vérifie la disponibilité du menu, utilise les prix enregistrés et génère un numéro `OGAB-YYYYMMDD-XXXX`.
