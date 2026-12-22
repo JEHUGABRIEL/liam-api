@@ -81,6 +81,14 @@ Charger les variables de **Neon dev**, puis exécuter `mvn flyway:migrate` pour 
 
 Sur **Neon dev**, exécuter `mvn flyway:migrate` pour appliquer V3 et `mvn flyway:info` pour contrôler sa version. Lancer `mvn spring-boot:run` avec le profil `dev` pour valider les mappings Hibernate. Comme pour V2, les entités horodatent les écritures JPA en UTC.
 
+### Schéma GFitness V4
+
+`V4__fitness_tables.sql` crée les formules et les abonnements. La contrainte `idx_user_subscription_one_active` garantit un seul abonnement `ACTIVE` par UUID. Chaque abonnement conserve le nom et le prix de sa formule au moment de la souscription. La relation JPA vers la formule est chargée à la demande et la désactivation d’une formule préserve ses abonnements.
+
+Utiliser `findByUserIdAndStatus` avec `ACTIVE`. L’historique des abonnements utilise la requête paginée par utilisateur. Les dates d’abonnement sont des `LocalDate` et les horodatages JPA sont en UTC.
+
+Sur **Neon dev**, exécuter `mvn flyway:migrate` puis `mvn flyway:info` pour contrôler V4. Le profil `dev` valide les mappings Hibernate au démarrage.
+
 ### Précommande invitée boutique
 
 `POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.
