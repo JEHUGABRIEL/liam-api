@@ -89,9 +89,9 @@ Configurer `LIAM_WHATSAPP_SHOP_NUMBER` avec le numéro international de la bouti
 
 ### Précommande invitée OGAB
 
-`POST /api/restaurant/orders/guest` accepte des `items` avec `menuItemId` et `quantity`, les coordonnées `guestName` et `guestPhone`, ainsi qu’un `tableNumber` facultatif. Une table vide est traitée comme absente. Le serveur vérifie la disponibilité du menu, utilise les prix enregistrés et génère un numéro `OGAB-YYYYMMDD-XXXX`.
+`POST /api/restaurant/orders/guest` accepte des `items` avec `menuItemId` et `quantity`, les coordonnées `guestName` et `guestPhone`, ainsi qu’un `tableNumber` facultatif. Une table composée uniquement d’espaces, y compris insécables, est traitée comme absente. Les coordonnées et le numéro de table doivent tenir sur une seule ligne. Le serveur vérifie la disponibilité du menu, utilise les prix enregistrés et génère un numéro `OGAB-YYYYMMDD-XXXX`.
 
-La réponse `201 Created` fournit `orderNo`, `whatsappUrl` et `totalAmount`, ainsi qu’un en-tête `Location` vers `/api/restaurant/orders/{orderNo}`. Configurer `LIAM_WHATSAPP_RESTAURANT_NUMBER` avec le numéro international OGAB, distinct de celui de la boutique. Le frontend ouvre le lien WhatsApp fourni par le serveur.
+La réponse `201 Created` fournit `orderNo`, `whatsappUrl` et `totalAmount`, ainsi qu’un en-tête `Location` vers `/api/restaurant/orders/{orderNo}`. Configurer `LIAM_WHATSAPP_RESTAURANT_NUMBER` avec le numéro international OGAB. Si les deux numéros sont renseignés, l’application vérifie au démarrage qu’ils sont distincts après normalisation. Le frontend ouvre le lien WhatsApp fourni par le serveur.
 
 ## Supabase Auth et Storage
 

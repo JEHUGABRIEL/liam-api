@@ -80,7 +80,7 @@ class RestaurantOrderServiceTest {
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {"   ", "           "})
+    @ValueSource(strings = {"   ", "           ", "\u00A0\u202F"})
     void treatsAnOmittedOrBlankTableAsAbsent(String table) {
         givenMenu();
 
@@ -90,11 +90,12 @@ class RestaurantOrderServiceTest {
         assertThat(URI.create(response.whatsappUrl()).getQuery()).doesNotContain("Table :");
     }
 
-    @Test
-    void validatesTheLengthOfTheTableNumberAfterTrimming() {
+    @ParameterizedTest
+    @ValueSource(strings = {" Terrasse-3 ", "\u00A0Terrasse-3\u202F"})
+    void validatesTheLengthOfTheTableNumberAfterTrimming(String table) {
         givenMenu();
 
-        service.createGuestOrder(request(" Terrasse-3 "));
+        service.createGuestOrder(request(table));
 
         assertThat(savedOrder().getTableNumber()).isEqualTo("Terrasse-3");
     }

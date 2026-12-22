@@ -128,6 +128,17 @@ class RestaurantGuestOrderIntegrationTest {
     }
 
     @Test
+    void rejectsLineBreaksInTheSingleLineFields() throws Exception {
+        send("""
+                {"items":[{"menuItemId":%d,"quantity":1}],"guestName":"%s\\nKotto",
+                 "guestPhone":"+236 75\\n00 00 00","tableNumber":"T5\\n"}
+                """.formatted(menuIds.getFirst(), guestName))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors[*].field", hasItems("guestName", "guestPhone", "tableNumber")));
+    }
+
+    @Test
     void returns404Or422WhenTheItemCannotBeOrdered() throws Exception {
         send(orderBody(-1)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
