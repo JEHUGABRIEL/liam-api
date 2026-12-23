@@ -27,7 +27,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     ResponseEntity<ApiError> notFound(ResourceNotFoundException error, HttpServletRequest request) {
-        return businessError(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", error, request);
+        return businessError(HttpStatus.NOT_FOUND, error.getCode(), error, request);
     }
 
     @ExceptionHandler(BusinessRuleException.class)

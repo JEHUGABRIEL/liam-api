@@ -107,6 +107,13 @@ Les réponses admin incluent `active`, `createdAt` et `updatedAt`. Les prix resp
 
 Une formule inactive ou inconnue renvoie `422`. Un abonnement `ACTIVE` existant entraîne un `409`. L’index unique partiel assure la même protection en cas de demandes simultanées. Le règlement se fait en présentiel.
 
+### Consultation des abonnements GFitness
+
+- `GET /api/fitness/subscriptions/my` renvoie l’abonnement actif de l’utilisateur courant. En l’absence d’un abonnement actif, l’API renvoie `404` et le code `NO_ACTIVE_SUBSCRIPTION`.
+- `GET /api/fitness/subscriptions/my/history` renvoie tous ses abonnements, triés du plus récent au plus ancien. La pagination commence à `page=0`, avec `size=20` par défaut et une taille comprise entre `1` et `100`.
+
+Les deux routes exigent un JWT et filtrent en base sur l’UUID issu du `sub`. Elles retournent le même DTO utilisateur que la souscription.
+
 ### Précommande invitée boutique
 
 `POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.

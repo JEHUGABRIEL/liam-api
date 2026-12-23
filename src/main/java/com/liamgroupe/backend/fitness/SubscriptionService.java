@@ -7,10 +7,14 @@ import com.liamgroupe.backend.fitness.repository.SubscriptionPlanRepository;
 import com.liamgroupe.backend.fitness.repository.UserSubscriptionRepository;
 import com.liamgroupe.backend.shared.exception.BusinessRuleException;
 import com.liamgroupe.backend.shared.exception.ConflictException;
+import com.liamgroupe.backend.shared.exception.ResourceNotFoundException;
+import com.liamgroupe.backend.shared.exception.ValidationException;
 import com.liamgroupe.backend.shared.security.CurrentUserProvider;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,8 +69,29 @@ public class SubscriptionService {
             }
             throw error;
         }
-        return new UserSubscriptionResponse(saved.getId(), saved.getPlan().getId(), saved.getPlanName(),
-                saved.getPlanPrice(), saved.getStartDate(), saved.getEndDate(), saved.getStatus());
+        return toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public UserSubscriptionResponse getMyActiveSubscription() {
+        var userId = currentUser.requireCurrentUserId();
+        return subscriptions.findByUserIdAndStatus(userId, ACTIVE)
+                .map(SubscriptionService::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("NO_ACTIVE_SUBSCRIPTION", "Aucun abonnement actif."));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<UserSubscriptionResponse> getMySubscriptionHistory(Pageable pageable) {
+        var userId = currentUser.requireCurrentUserId();
+        if (pageable.isUnpaged() || pageable.getPageSize() > 100 || pageable.getOffset() > Integer.MAX_VALUE) {
+            throw new ValidationException("La page doit être valide et la taille comprise entre 1 et 100.");
+        }
+        return subscriptions.findByUserIdOrderByCreatedAtDesc(userId, pageable).map(SubscriptionService::toResponse);
+    }
+
+    private static UserSubscriptionResponse toResponse(UserSubscription subscription) {
+        return new UserSubscriptionResponse(subscription.getId(), subscription.getPlan().getId(), subscription.getPlanName(),
+                subscription.getPlanPrice(), subscription.getStartDate(), subscription.getEndDate(), subscription.getStatus());
     }
 
     private static boolean isActiveSubscriptionConflict(DataIntegrityViolationException error) {
