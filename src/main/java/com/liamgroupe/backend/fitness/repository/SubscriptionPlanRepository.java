@@ -16,6 +16,10 @@ public interface SubscriptionPlanRepository extends JpaRepository<SubscriptionPl
 
     Optional<SubscriptionPlan> findByIdAndActiveTrue(Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select p from SubscriptionPlan p where p.id = :id and p.active = true")
+    Optional<SubscriptionPlan> findActiveForSubscription(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from SubscriptionPlan p where p.id = :id")
     Optional<SubscriptionPlan> findByIdForUpdate(@Param("id") Long id);

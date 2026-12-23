@@ -101,6 +101,12 @@ Les routes sous `/api/admin/fitness/plans` exigent `ROLE_ADMIN`.
 
 Les réponses admin incluent `active`, `createdAt` et `updatedAt`. Les prix respectent `DECIMAL(12,2)`. Une modification ou une désactivation de formule préserve les conditions des abonnements déjà souscrits.
 
+### Souscription GFitness
+
+`POST /api/fitness/subscriptions` exige un JWT et accepte `{"planId":1}`. Le serveur utilise le `sub` du JWT comme UUID, copie les conditions de la formule et renvoie `201 Created` avec l’abonnement. La date de début est celle de Bangui et la date de fin correspond à la date de début plus la durée de la formule.
+
+Une formule inactive ou inconnue renvoie `422`. Un abonnement `ACTIVE` existant entraîne un `409`. L’index unique partiel assure la même protection en cas de demandes simultanées. Le règlement se fait en présentiel.
+
 ### Précommande invitée boutique
 
 `POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.
