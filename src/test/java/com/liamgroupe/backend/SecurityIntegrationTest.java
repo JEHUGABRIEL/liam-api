@@ -2,6 +2,7 @@ package com.liamgroupe.backend;
 
 import com.liamgroupe.backend.fitness.SubscriptionPlanService;
 import com.liamgroupe.backend.fitness.SubscriptionService;
+import com.liamgroupe.backend.fitness.repository.UserSubscriptionRepository;
 import com.liamgroupe.backend.restaurant.RestaurantOrderService;
 import com.liamgroupe.backend.restaurant.repository.RestaurantMenuItemRepository;
 import com.liamgroupe.backend.restaurant.repository.RestaurantOrderRepository;
@@ -66,7 +67,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(SecurityIntegrationTest.TestEndpoints.class)
 @MockBean({RestaurantOrderService.class, RestaurantOrderRepository.class, RestaurantMenuItemRepository.class,
-        SubscriptionPlanService.class, SubscriptionService.class})
+        SubscriptionPlanService.class, SubscriptionService.class, UserSubscriptionRepository.class})
 class SecurityIntegrationTest {
 
     @MockBean
