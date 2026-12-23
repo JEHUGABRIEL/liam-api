@@ -10,12 +10,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -26,17 +29,24 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
 import static com.liamgroupe.backend.fitness.entity.SubscriptionStatus.ACTIVE;
+import static com.liamgroupe.backend.fitness.entity.SubscriptionStatus.CANCELLED;
+import static com.liamgroupe.backend.fitness.entity.SubscriptionStatus.EXPIRED;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,12 +58,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "supabase.service-role-key=storage-test-key"
 })
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class SubscriptionIntegrationTest {
 
     private static final String ENDPOINT = "/api/fitness/subscriptions";
+    private static final String ADMIN = "/api/admin/fitness/subscriptions";
     private static final String ACTIVE_CONFLICT = "Un abonnement actif existe déjà. Annulez-le ou attendez son expiration.";
     private final UUID userId = UUID.randomUUID();
     private final UUID otherUser = UUID.randomUUID();
+    private final List<Long> additionalPlanIds = new ArrayList<>();
 
     @Autowired
     private MockMvc mvc;
@@ -83,6 +96,9 @@ class SubscriptionIntegrationTest {
         plan = plans.saveAndFlush(new SubscriptionPlan("Mensuel", null, 30, new BigDecimal("25000.00")));
         when(decoder.decode("fitness-user")).thenReturn(Jwt.withTokenValue("fitness-user")
                 .header("alg", "ES256").subject(userId.toString()).build());
+        when(decoder.decode("fitness-admin")).thenReturn(Jwt.withTokenValue("fitness-admin")
+                .header("alg", "ES256").subject(otherUser.toString())
+                .claim("app_metadata", Map.of("role", "admin")).build());
     }
 
     @AfterEach
@@ -91,6 +107,99 @@ class SubscriptionIntegrationTest {
         if (plan != null) {
             plans.deleteById(plan.getId());
         }
+        plans.deleteAllById(additionalPlanIds);
+    }
+
+    @Test
+    void protectsTheAdminRoutes() throws Exception {
+        mvc.perform(get(ADMIN)).andExpect(status().isUnauthorized());
+        mvc.perform(authenticated(get(ADMIN))).andExpect(status().isForbidden());
+        mvc.perform(authenticated(get(ADMIN + "/1"))).andExpect(status().isForbidden());
+        mvc.perform(authenticated(patch(ADMIN + "/1/cancel"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listsSubscriptionsWithPaginationAndCombinableFilters() throws Exception {
+        var otherPlan = plans.saveAndFlush(new SubscriptionPlan("Trimestriel", null, 90, new BigDecimal("65000.00")));
+        additionalPlanIds.add(otherPlan.getId());
+        saveSubscription(otherUser, plan, EXPIRED, 1);
+        saveSubscription(userId, otherPlan, CANCELLED, 2);
+        var expected = saveSubscription(userId, plan, ACTIVE, 3);
+        saveSubscription(otherUser, otherPlan, ACTIVE, 4);
+
+        mvc.perform(asAdmin(get(ADMIN))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(4)).andExpect(jsonPath("$.size").value(20));
+        mvc.perform(asAdmin(get(ADMIN).param("page", "1").param("size", "1"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalPages").value(4)).andExpect(jsonPath("$.content[0].id").value(expected.getId()));
+        mvc.perform(asAdmin(get(ADMIN).param("status", "ACTIVE"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.content[1].status").value("ACTIVE"));
+        mvc.perform(asAdmin(get(ADMIN).param("planId", plan.getId().toString()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].planId").value(plan.getId()))
+                .andExpect(jsonPath("$.content[1].planId").value(plan.getId()));
+        mvc.perform(asAdmin(get(ADMIN).param("userId", userId.toString()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].userId").value(userId.toString()))
+                .andExpect(jsonPath("$.content[1].userId").value(userId.toString()));
+        mvc.perform(asAdmin(get(ADMIN).param("status", "ACTIVE").param("planId", plan.getId().toString())
+                        .param("userId", userId.toString()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.content[0].id").value(expected.getId()));
+        mvc.perform(asAdmin(get(ADMIN).param("size", "101"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void returnsAdminDetailsAndReportsUnknownSubscriptions() throws Exception {
+        var subscription = saveSubscription(userId, plan, ACTIVE, 1);
+        mvc.perform(asAdmin(get(ADMIN + "/" + subscription.getId()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(subscription.getId()))
+                .andExpect(jsonPath("$.userId").value(userId.toString()))
+                .andExpect(jsonPath("$.planId").value(plan.getId()))
+                .andExpect(jsonPath("$.planName").value("Mensuel"))
+                .andExpect(jsonPath("$.planPrice").value(25000.0))
+                .andExpect(jsonPath("$.createdAt").value("2025-01-01T10:00:00Z"));
+
+        mvc.perform(asAdmin(get(ADMIN + "/" + Long.MAX_VALUE))).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+        mvc.perform(asAdmin(patch(ADMIN + "/" + Long.MAX_VALUE + "/cancel"))).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void cancelsAnActiveSubscriptionLogsTheReasonAndFreesItsOwnerToSubscribe(CapturedOutput output) throws Exception {
+        var subscription = saveSubscription(userId, plan, ACTIVE, 1);
+        String body = json.writeValueAsString(Map.of("reason", "Remboursement demandé\npar l’utilisateur"));
+        mvc.perform(asAdmin(patch(ADMIN + "/" + subscription.getId() + "/cancel").contentType("application/json").content(body)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.reason").doesNotHaveJsonPath());
+        assertThat(output.getOut()).contains("Cancelled fitness subscription id=" + subscription.getId() + " userId="
+                + userId + " reason=Remboursement demandé par l’utilisateur");
+        assertThat(subscriptions.findById(subscription.getId()).orElseThrow().getStatus()).isEqualTo(CANCELLED);
+        mvc.perform(authenticated(request(plan.getId()))).andExpect(status().isCreated());
+        assertThat(subscriptions.findByUserIdAndStatus(userId, ACTIVE).orElseThrow().getId()).isNotEqualTo(subscription.getId());
+    }
+
+    @Test
+    void validatesTheLengthOfTheOptionalReason() throws Exception {
+        var subscription = saveSubscription(userId, plan, ACTIVE, 1);
+        String body = json.writeValueAsString(Map.of("reason", "x".repeat(501)));
+        String cancel = ADMIN + "/" + subscription.getId() + "/cancel";
+        mvc.perform(asAdmin(patch(cancel).contentType("application/json").content(body))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"));
+        mvc.perform(asAdmin(patch(cancel))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SubscriptionStatus.class, names = {"EXPIRED", "CANCELLED"})
+    void rejectsCancellingTerminalSubscriptions(SubscriptionStatus formerStatus) throws Exception {
+        var subscription = saveSubscription(userId, plan, formerStatus, 1);
+        mvc.perform(asAdmin(patch(ADMIN + "/" + subscription.getId() + "/cancel")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("BUSINESS_RULE_VIOLATION"))
+                .andExpect(jsonPath("$.message").value("Seul un abonnement ACTIVE peut être annulé. Statut actuel : " + formerStatus + "."));
+        assertThat(subscriptions.findById(subscription.getId()).orElseThrow().getStatus()).isEqualTo(formerStatus);
     }
 
     @Test
@@ -174,6 +283,20 @@ class SubscriptionIntegrationTest {
 
     private static MockHttpServletRequestBuilder request(Long planId) {
         return post(ENDPOINT).contentType("application/json").content("{\"planId\":" + planId + "}");
+    }
+
+    private UserSubscription saveSubscription(UUID owner, SubscriptionPlan fixturePlan, SubscriptionStatus status, int createdDay) {
+        var start = LocalDate.of(2025, 1, 15);
+        var subscription = new UserSubscription(owner, fixturePlan, start, start.plusDays(fixturePlan.getDurationDays()));
+        subscription.setStatus(status);
+        var saved = subscriptions.saveAndFlush(subscription);
+        jdbc.update("UPDATE user_subscription SET created_at = ? WHERE id = ?",
+                LocalDateTime.of(2025, 1, createdDay, 10, 0), saved.getId());
+        return saved;
+    }
+
+    private static MockHttpServletRequestBuilder asAdmin(MockHttpServletRequestBuilder request) {
+        return request.header(AUTHORIZATION, "Bearer fitness-admin");
     }
 
     private static MockHttpServletRequestBuilder authenticated(MockHttpServletRequestBuilder request) {

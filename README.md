@@ -107,6 +107,14 @@ Les réponses admin incluent `active`, `createdAt` et `updatedAt`. Les prix resp
 
 Une formule inactive ou inconnue renvoie `422`. Un abonnement `ACTIVE` existant entraîne un `409`. L’index unique partiel assure la même protection en cas de demandes simultanées. Le règlement se fait en présentiel.
 
+### Administration des abonnements GFitness
+
+Les routes sous `/api/admin/fitness/subscriptions` exigent `ROLE_ADMIN`.
+
+- `GET /api/admin/fitness/subscriptions` liste les abonnements du plus récent au plus ancien. Les filtres `status`, `planId` et `userId` sont combinables. La pagination commence à `page=0`, avec `size=20` par défaut et un maximum de 100.
+- `GET /api/admin/fitness/subscriptions/{id}` renvoie le détail, dont l’UUID de l’utilisateur et la date de création en UTC.
+- `PATCH /api/admin/fitness/subscriptions/{id}/cancel` passe un abonnement `ACTIVE` à `CANCELLED`. Le motif facultatif est limité à 500 caractères et journalisé en INFO avec les identifiants après validation de la transaction. Une référence inconnue renvoie `404` et un statut terminal renvoie `422`.
+
 ### Précommande invitée boutique
 
 `POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.
