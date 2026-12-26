@@ -16,7 +16,7 @@ Socle du monolithe modulaire LIAM Groupe, construit avec Spring Boot 3.3 et Java
 mvn clean verify
 ```
 
-Configurer les variables décrites dans [Connexion Neon](#connexion-neon) et [Supabase Auth et Storage](#supabase-auth-et-storage), puis lancer le profil de développement.
+Configurer les variables décrites dans [Connexion Neon](#connexion-neon) et [Supabase Auth et Storage](#supabase-auth-et-storage), puis lancer le profil de développement depuis la racine du dépôt. Ce profil lit aussi le fichier local `.env` au format `CLÉ=valeur`, sans guillemets autour des valeurs. Copier `.env.example` et renseigner les valeurs de Neon dev et de Supabase avant le premier lancement.
 
 ```sh
 mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
@@ -43,7 +43,7 @@ Dans Neon, ouvrir **Connect**, sélectionner la base et le rôle, puis relever l
 | `DB_USERNAME` | `liam_backend`. |
 | `DB_PASSWORD` | Mot de passe du rôle dans le projet sélectionné. |
 
-Fournir le mot de passe depuis le gestionnaire de secrets de l’environnement ou le conserver dans le fichier local `.env` ignoré par Git. Si tu utilises ce fichier, charger ses valeurs dans l’environnement du terminal avant de lancer Spring Boot ou Maven.
+Fournir le mot de passe depuis le gestionnaire de secrets de l’environnement ou le conserver dans le fichier local `.env` ignoré par Git. Les commandes du plugin Maven `flyway:*` lisent les variables du terminal. Exporter ces variables avant de lancer ces commandes.
 
 Pour ouvrir une session SQL avec `psql`, utiliser l’hôte Direct. `-W` demande le mot de passe sans le placer dans la commande.
 
