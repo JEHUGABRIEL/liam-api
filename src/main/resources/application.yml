@@ -34,14 +34,17 @@ supabase:
 liam:
   pageant:
     min-age: 18
-  shop:
-    guest-order:
-      expiration-hours: ${LIAM_SHOP_GUEST_ORDER_EXPIRATION_HOURS:24}
   whatsapp:
     shop:
       number: ${LIAM_WHATSAPP_SHOP_NUMBER:}
     restaurant:
       number: ${LIAM_WHATSAPP_RESTAURANT_NUMBER:}
+  shop:
+    guest-order:
+      expiration-hours: ${LIAM_SHOP_GUEST_ORDER_EXPIRATION_HOURS:24}
+  restaurant:
+    guest-order:
+      expiration-hours: ${LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS:24}
 
 management:
   endpoints:

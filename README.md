@@ -145,6 +145,12 @@ Une formule inactive ou inconnue renvoie `422`. Un abonnement `ACTIVE` existant 
 
 Configurer `LIAM_WHATSAPP_SHOP_NUMBER` avec le numéro international de la boutique. Pour lancer les tests HTTP et PostgreSQL, fournir `SHOP_TEST_DB_URL`, `SHOP_TEST_DB_USERNAME` et `SHOP_TEST_DB_PASSWORD` pour une base PostgreSQL isolée de recette, puis lancer `mvn clean verify`. Flyway initialise cette base et les tests suppriment leurs données de recette.
 
+### Expiration des commandes invitées OGAB
+
+Chaque jour à 2 h 05, heure de Bangui, la tâche OGAB annule les commandes invitées encore `PENDING_WHATSAPP` et strictement plus anciennes que le délai configuré. Les dates sont comparées en UTC. Le délai est de 24 heures par défaut et se règle avec `LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS` (`liam.restaurant.guest-order.expiration-hours`).
+
+Le traitement se fait dans une transaction unique. Les logs indiquent le `traceId` et les références annulées après validation de la transaction.
+
 ### Précommande invitée OGAB
 
 `POST /api/restaurant/orders/guest` accepte des `items` avec `menuItemId` et `quantity`, les coordonnées `guestName` et `guestPhone`, ainsi qu’un `tableNumber` facultatif. Une table composée uniquement d’espaces, y compris insécables, est traitée comme absente. Les coordonnées et le numéro de table doivent tenir sur une seule ligne. Le serveur vérifie la disponibilité du menu, utilise les prix enregistrés et génère un numéro `OGAB-YYYYMMDD-XXXX`.
@@ -214,6 +220,8 @@ Les buckets `pageant-photos` et `shop-images` sont publics en lecture par URL d�
 ## Noyau partagé
 
 Les slices peuvent utiliser `WhatsAppLinkBuilder` avec les propriétés `liam.whatsapp.shop.number` et `liam.whatsapp.restaurant.number`. Fournir les numéros au format international via les variables décrites dans [.env.example](.env.example).
+
+Les délais d’expiration de la boutique et d’OGAB sont indépendants et valent 24 heures par défaut. Configurer `LIAM_SHOP_GUEST_ORDER_EXPIRATION_HOURS` ou `LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS` pour modifier le délai du parcours correspondant.
 
 `OrderNumberGenerator` produit un numéro candidat au format `PREFIX-YYYYMMDD-XXXX` avec une date UTC. Les futurs tickets shop et restaurant devront appliquer une contrainte unique et réessayer l’insertion en cas de collision.
 
