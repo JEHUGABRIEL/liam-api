@@ -95,6 +95,14 @@ La migration V5 crée `pageant_edition` et `contestant_registration`. Le télép
 
 Exécuter `mvn flyway:migrate` avec les variables de **Neon dev**, puis démarrer Spring Boot pour valider les mappings Hibernate. Les entités horodatent les écritures JPA en UTC. Le contrôle d’une seule édition ouverte appartient au service du TICKET-022.
 
+### Gestion des éditions Miss Centrafrique
+
+`GET /api/pageant/editions/current` publie l’édition ouverte et renvoie `404 NO_OPEN_EDITION` lorsque les inscriptions sont fermées. Une date limite peut être affichée. L’agence ouvre et ferme les inscriptions depuis les routes admin, avec un JWT qui porte le rôle `ADMIN`.
+
+`GET /api/admin/pageant/editions` liste les éditions de la plus récente à la plus ancienne. La pagination démarre à `page=0` et utilise `size=20` par défaut, dans la limite de 100. `POST` crée une édition fermée et `PUT /{id}` modifie son titre et sa date limite. `PATCH /{id}/open` et `PATCH /{id}/close` changent l’état des inscriptions. Une seconde ouverture renvoie `422` tant qu’une autre édition est ouverte.
+
+Le service sérialise sous transaction les mises à jour, ouvertures et fermetures avec un verrou PostgreSQL sur `pageant_edition`. Les lectures publiques restent accessibles pendant ces opérations.
+
 ### Formules GFitness
 
 `GET /api/fitness/plans` liste les formules actives avec `id`, `name`, `description`, `durationDays` et `price`.
