@@ -108,6 +108,21 @@ class SupabaseStorageClientTest {
     }
 
     @Test
+    void returnsTheSignedUploadTokenForTheRequestedObject() {
+        server.expect(requestTo(STORAGE_URL + "/object/upload/sign/pageant-photos/2/photo.webp"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer " + TEST_KEY))
+                .andExpect(header("x-upsert", "false"))
+                .andRespond(withSuccess("""
+                        {"url":"/object/upload/sign/pageant-photos/2/photo.webp?token=upload-token"}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(storage.createSignedUploadToken("pageant-photos", "2/photo.webp"))
+                .isEqualTo("upload-token");
+        server.verify();
+    }
+
+    @Test
     void refusesAnInvalidObjectPathOrSignedUrlLifetime() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> storage.deleteFile("shop-images", "../pageant-photos/image.png"));

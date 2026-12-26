@@ -204,6 +204,16 @@ Les routes sous `/api/admin/restaurant/orders` exigent `ROLE_ADMIN`.
 - `GET /api/admin/restaurant/orders/{id}` renvoie le détail, avec les coordonnées, la table et les articles.
 - `PATCH /api/admin/restaurant/orders/{id}/status` reçoit le nouveau `status`. Le parcours nominal est `PENDING_WHATSAPP` → `CONFIRMED` → `PREPARING` → `READY` → `SERVED`. L’annulation est possible jusqu’à `READY` inclus. `SERVED` et `CANCELLED` sont terminaux. Une transition interdite renvoie `422`.
 
+## Intégration du site Next.js
+
+Configurer `LIAM_CORS_ALLOWED_ORIGINS` avec les origines exactes autorisées, séparées par des virgules. Pour le développement local, utiliser par exemple `http://localhost:3000,http://localhost:3001`. Le site utilise `NEXT_PUBLIC_API_URL` et transmet le JWT Supabase dans `Authorization`.
+
+La migration V6 ajoute les données d’affichage du catalogue Boutique. Pour initialiser le catalogue visible du site dans **Neon dev**, appliquer V6 puis exécuter [scripts/seed-catalog-dev.sql](scripts/seed-catalog-dev.sql) sur la connexion directe PostgreSQL. Le script conserve les références déjà présentes.
+
+- `GET /api/shop/products` et `GET /api/restaurant/menu` renvoient le catalogue disponible et les identifiants à passer lors d’une précommande.
+- Les mêmes ressources sous `/api/admin` permettent la consultation et l’édition du catalogue avec le rôle `ADMIN`. La suppression depuis l’écran admin désactive la référence et préserve l’historique.
+- `POST /api/pageant/photos/upload-url` fournit le chemin et le jeton d’envoi pour une photo JPEG, PNG ou WebP de moins de 5 Mio. Le navigateur envoie le fichier à Supabase directement et transmet l’URL publique à `/api/pageant/register`.
+
 ## Supabase Auth et Storage
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.

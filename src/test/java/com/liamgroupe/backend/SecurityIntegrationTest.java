@@ -12,6 +12,7 @@ import com.liamgroupe.backend.shop.ShopOrderService;
 import com.liamgroupe.backend.shop.dto.ShopOrderPublicResponse;
 import com.liamgroupe.backend.shop.entity.ShopOrderStatus;
 import com.liamgroupe.backend.shop.repository.ShopOrderRepository;
+import com.liamgroupe.backend.shop.repository.ShopProductRepository;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.ECDSASigner;
@@ -57,6 +58,7 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.SET_COOKIE;
 import static org.springframework.http.HttpHeaders.WWW_AUTHENTICATE;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -67,6 +69,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
         "spring.flyway.enabled=false",
+        "liam.cors.allowed-origins=https://frontend.example.test",
         "supabase.url=https://example.supabase.co",
         "supabase.service-role-key=storage-test-key"
 })
@@ -74,7 +77,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityIntegrationTest.TestEndpoints.class)
 @MockBean({RestaurantOrderService.class, RestaurantOrderRepository.class, RestaurantMenuItemRepository.class,
         SubscriptionPlanService.class, SubscriptionService.class, PageantEditionService.class,
-        ContestantRegistrationService.class, UserSubscriptionRepository.class, ShopOrderRepository.class})
+        ContestantRegistrationService.class, UserSubscriptionRepository.class, ShopOrderRepository.class,
+        ShopProductRepository.class})
 class SecurityIntegrationTest {
 
     @MockBean
@@ -132,6 +136,21 @@ class SecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"status\":\"UP\"}", true))
                 .andExpect(header().doesNotExist(SET_COOKIE));
+    }
+
+    @Test
+    void allowsTheConfiguredFrontendToSendTheBearerHeader() throws Exception {
+        mvc.perform(options("/api/fitness/subscriptions/my")
+                        .header("Origin", "https://frontend.example.test")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://frontend.example.test"))
+                .andExpect(header().string("Access-Control-Allow-Headers", "Authorization"));
+        mvc.perform(options("/api/fitness/subscriptions/my")
+                        .header("Origin", "https://other.example.test")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden());
     }
 
     @ParameterizedTest

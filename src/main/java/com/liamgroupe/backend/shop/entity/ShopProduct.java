@@ -24,6 +24,15 @@ public class ShopProduct {
     @Column(nullable = false, length = 200)
     private String name;
 
+    @Column(length = 200)
+    private String slug;
+
+    @Column(length = 100)
+    private String category;
+
+    @Column(length = 30)
+    private String domain;
+
     @Column(columnDefinition = "text")
     private String description;
 
@@ -69,6 +78,24 @@ public class ShopProduct {
 
     public String getName() {
         return name;
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public String getDomain() {
+        return domain;
+    }
+
+    public void setDisplayDetails(String slug, String category, String domain) {
+        this.slug = slug;
+        this.category = category;
+        this.domain = domain;
     }
 
     public void setName(String name) {

@@ -10,6 +10,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
 import java.util.Arrays;
+import java.util.Map;
 
 @Component
 @EnableConfigurationProperties(SupabaseProperties.class)
@@ -79,6 +80,23 @@ public class SupabaseStorageClient {
         return URI.create(endpoint.toASCIIString() + signedUrl.substring(queryStart)).toASCIIString();
     }
 
+    public String createSignedUploadToken(String bucket, String path) {
+        UploadUrlResponse response = restClient.post()
+                .uri(objectUri("object/upload/sign", bucket, path))
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("x-upsert", "false")
+                .body(Map.of())
+                .retrieve()
+                .body(UploadUrlResponse.class);
+        String url = response == null ? null : response.url();
+        String token = url == null ? null : UriComponentsBuilder.fromUriString(url).build()
+                .getQueryParams().getFirst("token");
+        if (token == null || token.isBlank()) {
+            throw new IllegalStateException("Supabase Storage n’a pas renvoyé de jeton d’envoi valide.");
+        }
+        return token;
+    }
+
     private URI objectUri(String route, String bucket, String path) {
         if (bucket == null || !bucket.matches("[A-Za-z0-9_-]+")) {
             throw new IllegalArgumentException("Nom de bucket invalide.");
@@ -124,5 +142,8 @@ public class SupabaseStorageClient {
     }
 
     private record SignedUrlResponse(@JsonProperty("signedURL") String signedUrl) {
+    }
+
+    private record UploadUrlResponse(String url) {
     }
 }

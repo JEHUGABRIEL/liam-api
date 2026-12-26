@@ -98,6 +98,15 @@ public class RestaurantMenuItem {
         return available;
     }
 
+    public void updateDetails(String name, String description, MenuItemCategory category,
+            BigDecimal price, String imageUrl) {
+        this.name = name;
+        this.description = description;
+        this.category = category;
+        this.price = price;
+        this.imageUrl = imageUrl;
+    }
+
     public void setAvailable(boolean available) {
         this.available = available;
     }

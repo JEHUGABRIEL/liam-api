@@ -32,6 +32,8 @@ supabase:
   service-role-key: ${SUPABASE_SERVICE_ROLE_KEY}
 
 liam:
+  cors:
+    allowed-origins: ${LIAM_CORS_ALLOWED_ORIGINS:}
   pageant:
     min-age: 18
   whatsapp:
