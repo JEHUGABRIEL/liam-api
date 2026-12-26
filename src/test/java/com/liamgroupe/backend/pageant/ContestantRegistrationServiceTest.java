@@ -3,6 +3,7 @@ package com.liamgroupe.backend.pageant;
 import com.liamgroupe.backend.pageant.dto.ContestantRegistrationRequest;
 import com.liamgroupe.backend.pageant.entity.ContestantRegistration;
 import com.liamgroupe.backend.pageant.entity.PageantEdition;
+import com.liamgroupe.backend.pageant.entity.RegistrationStatus;
 import com.liamgroupe.backend.pageant.repository.ContestantRegistrationRepository;
 import com.liamgroupe.backend.shared.exception.BusinessRuleException;
 import com.liamgroupe.backend.shared.exception.ConflictException;
@@ -25,14 +26,17 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.liamgroupe.backend.pageant.entity.RegistrationStatus.REJECTED;
 import static com.liamgroupe.backend.pageant.entity.RegistrationStatus.SUBMITTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -174,6 +178,44 @@ class ContestantRegistrationServiceTest {
 
         assertThatThrownBy(() -> service.register(request(null, PHONE, ELIGIBLE_BIRTHDAY, url)))
                 .isInstanceOf(ValidationException.class).hasMessageContaining("pageant-photos");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "SUBMITTED, SUBMITTED, false", "SUBMITTED, REVIEWING, true",
+            "SUBMITTED, APPROVED, false", "SUBMITTED, REJECTED, true",
+            "REVIEWING, SUBMITTED, false", "REVIEWING, REVIEWING, false",
+            "REVIEWING, APPROVED, true", "REVIEWING, REJECTED, true",
+            "APPROVED, SUBMITTED, false", "APPROVED, REVIEWING, false",
+            "APPROVED, APPROVED, false", "APPROVED, REJECTED, false",
+            "REJECTED, SUBMITTED, false", "REJECTED, REVIEWING, false",
+            "REJECTED, APPROVED, false", "REJECTED, REJECTED, false"
+    })
+    void enforcesEveryStatusTransition(RegistrationStatus from, RegistrationStatus to, boolean allowed) {
+        var edition = new PageantEdition(2025, "Miss Centrafrique 2025", null);
+        ReflectionTestUtils.setField(edition, "id", 1L);
+        var registration = new ContestantRegistration(edition, null, "Candidate de test", null, DIGITS,
+                ELIGIBLE_BIRTHDAY, "Bangui", null, null);
+        registration.setStatus(from);
+        String originalReason = from == REJECTED ? "Premier motif de refus" : null;
+        registration.setRejectionReason(originalReason);
+        ReflectionTestUtils.setField(registration, "createdAt", LocalDateTime.of(2025, 1, 1, 0, 0));
+        when(registrations.findByIdForUpdate(17L)).thenReturn(Optional.of(registration));
+        String reason = to == REJECTED ? "  Informations manquantes  " : null;
+
+        if (allowed) {
+            var response = service.updateStatus(17L, to, reason);
+            assertThat(response.status()).isEqualTo(to);
+            assertThat(response.rejectionReason()).isEqualTo(reason == null ? null : reason.strip());
+            verify(registrations).flush();
+        } else {
+            assertThatThrownBy(() -> service.updateStatus(17L, to, reason))
+                    .isInstanceOf(BusinessRuleException.class).hasMessageContaining(from.name())
+                    .hasMessageContaining(to.name());
+            assertThat(registration.getStatus()).isEqualTo(from);
+            assertThat(registration.getRejectionReason()).isEqualTo(originalReason);
+            verify(registrations, never()).flush();
+        }
     }
 
     private void openEditionWithDeadline(LocalDate deadline) {

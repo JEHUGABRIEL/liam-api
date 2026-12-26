@@ -111,6 +111,12 @@ Le téléphone est obligatoire. Le backend stocke ses chiffres, ainsi que l’e-
 
 La photo est facultative. Lorsqu’elle est fournie, transmettre l’URL HTTPS publique du bucket `pageant-photos` du projet Supabase configuré. L’adresse est conservée telle quelle.
 
+### Revue admin des candidatures Miss Centrafrique
+
+Un JWT portant le rôle `ADMIN` donne accès à `GET /api/admin/pageant/registrations` et à `GET /api/admin/pageant/registrations/{id}`. La liste accepte les filtres combinables `editionId` et `status`. Elle présente les candidatures de la plus récente à la plus ancienne et utilise `page=0` et `size=20` par défaut, avec un maximum de 100 par page.
+
+`PATCH /api/admin/pageant/registrations/{id}/status` permet de passer de `SUBMITTED` à `REVIEWING` ou `REJECTED`, puis de `REVIEWING` à `APPROVED` ou `REJECTED`. Les deux décisions sont finales. Un rejet exige un motif de 10 à 500 caractères après retrait des espaces en bordure. Les autres statuts interdisent le motif. La transaction verrouille la candidature pendant la décision.
+
 ### Formules GFitness
 
 `GET /api/fitness/plans` liste les formules actives avec `id`, `name`, `description`, `durationDays` et `price`.
