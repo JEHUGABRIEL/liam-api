@@ -9,14 +9,21 @@ import com.liamgroupe.backend.shared.util.WhatsAppLinkBuilder;
 import com.liamgroupe.backend.shop.dto.GuestOrderRequest;
 import com.liamgroupe.backend.shop.dto.GuestOrderResponse;
 import com.liamgroupe.backend.shop.dto.ShopOrderPublicResponse;
+import com.liamgroupe.backend.shop.dto.ShopOrderAdminResponse;
 import com.liamgroupe.backend.shop.entity.ShopOrder;
+import com.liamgroupe.backend.shop.entity.ShopOrderStatus;
 import com.liamgroupe.backend.shop.entity.ShopProduct;
 import com.liamgroupe.backend.shop.repository.ShopOrderRepository;
 import com.liamgroupe.backend.shop.repository.ShopProductRepository;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.Validator;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -27,18 +34,32 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import static com.liamgroupe.backend.shop.entity.ShopOrderStatus.CANCELLED;
+import static com.liamgroupe.backend.shop.entity.ShopOrderStatus.COMPLETED;
+import static com.liamgroupe.backend.shop.entity.ShopOrderStatus.CONFIRMED;
+import static com.liamgroupe.backend.shop.entity.ShopOrderStatus.PENDING_WHATSAPP;
+import static com.liamgroupe.backend.shop.entity.ShopOrderStatus.PREPARING;
 
 @Service
 public class ShopOrderService {
 
     private static final int MAX_ATTEMPTS = 5;
     private static final BigDecimal MAX_ORDER_TOTAL = new BigDecimal("9999999999.99");
+    private static final Map<ShopOrderStatus, Set<ShopOrderStatus>> ALLOWED_TRANSITIONS = Map.of(
+            PENDING_WHATSAPP, Set.of(CONFIRMED, CANCELLED),
+            CONFIRMED, Set.of(PREPARING, CANCELLED),
+            PREPARING, Set.of(COMPLETED, CANCELLED));
 
     private final ShopOrderRepository orders;
     private final ShopProductRepository products;
@@ -86,6 +107,67 @@ public class ShopOrderService {
             }
         }
         throw new ConflictException("Impossible d’attribuer un numéro de commande. Réessaie.");
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ShopOrderAdminResponse> listOrders(
+            ShopOrderStatus status, LocalDate dateFrom, LocalDate dateTo, int page, int size) {
+        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) {
+            throw new ValidationException("La page doit être valide et la taille comprise entre 1 et 100.");
+        }
+        if ((dateFrom != null && (dateFrom.getYear() < 1 || dateFrom.getYear() > 9999))
+                || (dateTo != null && (dateTo.getYear() < 1 || dateTo.getYear() > 9999))) {
+            throw new ValidationException("Les dates doivent être comprises entre les années 0001 et 9999.");
+        }
+        if (dateFrom != null && dateTo != null && dateFrom.isAfter(dateTo)) {
+            throw new ValidationException("dateFrom doit précéder ou être égale à dateTo.");
+        }
+
+        LocalDateTime from = dateFrom == null ? null : dateFrom.atStartOfDay();
+        LocalDateTime toExclusive = dateTo == null ? null : dateTo.plusDays(1).atStartOfDay();
+        Specification<ShopOrder> filters = (root, query, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(builder.equal(root.get("status"), status));
+            }
+            if (from != null) {
+                predicates.add(builder.greaterThanOrEqualTo(root.get("createdAt"), from));
+            }
+            if (toExclusive != null) {
+                predicates.add(builder.lessThan(root.get("createdAt"), toExclusive));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        return orders.findAll(filters, pageable).map(ShopOrderService::toAdminResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public ShopOrderAdminResponse getOrder(Long orderId) {
+        return orders.findById(orderId).map(ShopOrderService::toAdminResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable"));
+    }
+
+    @Transactional
+    public ShopOrderAdminResponse updateStatus(Long orderId, ShopOrderStatus newStatus) {
+        ShopOrder order = orders.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable"));
+        ShopOrderStatus currentStatus = order.getStatus();
+        if (!ALLOWED_TRANSITIONS.getOrDefault(currentStatus, Set.of()).contains(newStatus)) {
+            throw new BusinessRuleException("Transition de " + currentStatus + " vers " + newStatus + " non autorisée.");
+        }
+        order.setStatus(newStatus);
+        return toAdminResponse(order);
+    }
+
+    private static ShopOrderAdminResponse toAdminResponse(ShopOrder order) {
+        var items = order.getItems().stream()
+                .map(item -> new ShopOrderAdminResponse.Item(
+                        item.getProductId(), item.getProductName(), item.getQuantity(), item.getUnitPrice()))
+                .toList();
+        return new ShopOrderAdminResponse(order.getId(), order.getOrderNo(), order.getUserId(), order.getGuestName(),
+                order.getGuestPhone(), order.getStatus(), order.getTotalAmount(),
+                order.getCreatedAt().toInstant(ZoneOffset.UTC), items);
     }
 
     private GuestOrderResponse saveGuestOrder(GuestOrderRequest request) {

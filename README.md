@@ -151,6 +151,16 @@ Configurer `LIAM_WHATSAPP_SHOP_NUMBER` avec le numéro international de la bouti
 
 La réponse `201 Created` fournit `orderNo`, `whatsappUrl` et `totalAmount`, ainsi qu’un en-tête `Location` vers `/api/restaurant/orders/{orderNo}`. Configurer `LIAM_WHATSAPP_RESTAURANT_NUMBER` avec le numéro international OGAB. Si les deux numéros sont renseignés, l’application vérifie au démarrage qu’ils sont distincts après normalisation. Le frontend ouvre le lien WhatsApp fourni par le serveur.
 
+### Administration des commandes boutique
+
+Les trois routes exigent un JWT `ROLE_ADMIN`.
+
+- `GET /api/admin/shop/orders` renvoie une page triée par date de création décroissante, puis par identifiant décroissant. Les filtres `status`, `dateFrom` et `dateTo` sont facultatifs. Les dates `YYYY-MM-DD` sont inclusives en UTC. La pagination commence à `page=0`, avec `size=20` par défaut et une taille comprise entre `1` et `100`.
+- `GET /api/admin/shop/orders/{id}` renvoie le détail par identifiant interne, dont les coordonnées de l’invité et les articles.
+- `PATCH /api/admin/shop/orders/{id}/status` accepte un objet comme `{"status":"CONFIRMED"}` et renvoie la commande mise à jour. Une transition interdite renvoie `422`, une commande inconnue `404`, et une requête invalide `400`.
+
+Le parcours nominal est `PENDING_WHATSAPP` → `CONFIRMED` → `PREPARING` → `COMPLETED`. L’annulation est possible jusqu’à la préparation incluse. `COMPLETED` et `CANCELLED` sont terminaux.
+
 ## Supabase Auth et Storage
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.
