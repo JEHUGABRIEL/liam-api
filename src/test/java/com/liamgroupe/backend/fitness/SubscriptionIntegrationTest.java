@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -33,10 +35,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
 import static com.liamgroupe.backend.fitness.entity.SubscriptionStatus.ACTIVE;
+import static com.liamgroupe.backend.fitness.entity.SubscriptionStatus.CANCELLED;
+import static com.liamgroupe.backend.fitness.entity.SubscriptionStatus.EXPIRED;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -51,6 +56,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SubscriptionIntegrationTest {
 
     private static final String ENDPOINT = "/api/fitness/subscriptions";
+    private static final String MY = ENDPOINT + "/my";
+    private static final String HISTORY = MY + "/history";
     private static final String ACTIVE_CONFLICT = "Un abonnement actif existe déjà. Annulez-le ou attendez son expiration.";
     private final UUID userId = UUID.randomUUID();
     private final UUID otherUser = UUID.randomUUID();
@@ -83,6 +90,8 @@ class SubscriptionIntegrationTest {
         plan = plans.saveAndFlush(new SubscriptionPlan("Mensuel", null, 30, new BigDecimal("25000.00")));
         when(decoder.decode("fitness-user")).thenReturn(Jwt.withTokenValue("fitness-user")
                 .header("alg", "ES256").subject(userId.toString()).build());
+        when(decoder.decode("other-fitness-user")).thenReturn(Jwt.withTokenValue("other-fitness-user")
+                .header("alg", "ES256").subject(otherUser.toString()).build());
     }
 
     @AfterEach
@@ -91,6 +100,74 @@ class SubscriptionIntegrationTest {
         if (plan != null) {
             plans.deleteById(plan.getId());
         }
+    }
+
+    @Test
+    void requiresAuthenticationForBothReadRoutes() throws Exception {
+        mvc.perform(get(MY)).andExpect(status().isUnauthorized());
+        mvc.perform(get(HISTORY)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void returnsOnlyTheActiveSubscriptionOfEachJwtSubject() throws Exception {
+        var own = saveSubscription(userId, ACTIVE, 2);
+        var other = saveSubscription(otherUser, ACTIVE, 3);
+
+        mvc.perform(authenticated(get(MY).param("userId", otherUser.toString())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(own.getId()))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.userId").doesNotHaveJsonPath());
+        mvc.perform(get(MY).header(AUTHORIZATION, "Bearer other-fitness-user"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(other.getId()))
+                .andExpect(jsonPath("$.userId").doesNotHaveJsonPath());
+    }
+
+    @Test
+    void returnsTheSpecificApiErrorWhenTheUserHasNoActiveSubscription() throws Exception {
+        saveSubscription(userId, EXPIRED, 1);
+        saveSubscription(otherUser, ACTIVE, 2);
+
+        mvc.perform(authenticated(get(MY))).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.code").value("NO_ACTIVE_SUBSCRIPTION"))
+                .andExpect(jsonPath("$.path").value(MY));
+    }
+
+    @Test
+    void ordersAndPaginatesOnlyTheJwtSubjectsHistory() throws Exception {
+        var expired = saveSubscription(userId, EXPIRED, 1);
+        var cancelled = saveSubscription(userId, CANCELLED, 2);
+        var active = saveSubscription(userId, ACTIVE, 3);
+        var other = saveSubscription(otherUser, ACTIVE, 4);
+
+        mvc.perform(authenticated(get(HISTORY))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.number").value(0))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].id").value(active.getId()))
+                .andExpect(jsonPath("$.content[1].id").value(cancelled.getId()))
+                .andExpect(jsonPath("$.content[2].id").value(expired.getId()))
+                .andExpect(jsonPath("$.content[0].userId").doesNotHaveJsonPath());
+        mvc.perform(authenticated(get(HISTORY).param("size", "2").param("page", "1")
+                        .param("userId", otherUser.toString())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(expired.getId()));
+        mvc.perform(get(HISTORY).header(AUTHORIZATION, "Bearer other-fitness-user"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(other.getId()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"page,-1", "size,0", "size,101"})
+    void rejectsInvalidHistoryPagination(String param, String value) throws Exception {
+        mvc.perform(authenticated(get(HISTORY).param(param, value)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
@@ -174,6 +251,15 @@ class SubscriptionIntegrationTest {
 
     private static MockHttpServletRequestBuilder request(Long planId) {
         return post(ENDPOINT).contentType("application/json").content("{\"planId\":" + planId + "}");
+    }
+
+    private UserSubscription saveSubscription(UUID owner, SubscriptionStatus status, int createdDay) {
+        var subscription = new UserSubscription(owner, plan, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 2, 14));
+        subscription.setStatus(status);
+        var saved = subscriptions.saveAndFlush(subscription);
+        jdbc.update("UPDATE user_subscription SET created_at = ? WHERE id = ?", LocalDateTime.of(2025, 1, createdDay, 10, 0),
+                saved.getId());
+        return saved;
     }
 
     private static MockHttpServletRequestBuilder authenticated(MockHttpServletRequestBuilder request) {

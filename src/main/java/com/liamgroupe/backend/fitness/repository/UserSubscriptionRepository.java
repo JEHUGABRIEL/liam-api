@@ -18,8 +18,9 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
     /** Use with ACTIVE, the only status guaranteed unique per user. */
     Optional<UserSubscription> findByUserIdAndStatus(UUID userId, SubscriptionStatus status);
 
-    @Query("select s from UserSubscription s where s.userId = :userId order by s.createdAt desc, s.id desc")
-    List<UserSubscription> findByUserIdOrderByCreatedAtDesc(@Param("userId") UUID userId, Pageable pageable);
+    @Query(value = "select s from UserSubscription s where s.userId = :userId order by s.createdAt desc, s.id desc",
+            countQuery = "select count(s) from UserSubscription s where s.userId = :userId")
+    Page<UserSubscription> findByUserIdOrderByCreatedAtDesc(@Param("userId") UUID userId, Pageable pageable);
 
     List<UserSubscription> findByStatusAndEndDateBefore(SubscriptionStatus status, LocalDate threshold);
 
