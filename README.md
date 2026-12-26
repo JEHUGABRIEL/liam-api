@@ -89,6 +89,12 @@ Utiliser `findByUserIdAndStatus` avec `ACTIVE`. L’historique des abonnements u
 
 Sur **Neon dev**, exécuter `mvn flyway:migrate` puis `mvn flyway:info` pour contrôler V4. Le profil `dev` valide les mappings Hibernate au démarrage.
 
+### Schéma concours Miss Centrafrique V5
+
+La migration V5 crée `pageant_edition` et `contestant_registration`. Le téléphone est obligatoire et l’e-mail est facultatif. Chaque contact renseigné est unique au sein d’une édition. Une candidate sans compte peut être enregistrée avec `user_id` à `NULL`. PostgreSQL exige un motif pour le statut `REJECTED`.
+
+Exécuter `mvn flyway:migrate` avec les variables de **Neon dev**, puis démarrer Spring Boot pour valider les mappings Hibernate. Les entités horodatent les écritures JPA en UTC. Le contrôle d’une seule édition ouverte appartient au service du TICKET-022.
+
 ### Formules GFitness
 
 `GET /api/fitness/plans` liste les formules actives avec `id`, `name`, `description`, `durationDays` et `price`.
