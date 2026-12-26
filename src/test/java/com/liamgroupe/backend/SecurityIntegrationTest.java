@@ -319,8 +319,7 @@ class SecurityIntegrationTest {
     @TestComponent
     static class TestEndpoints {
 
-        @GetMapping({PROTECTED, ADMIN, "/api/shop/orders/{orderNo}", "/api/restaurant/orders/{orderNo}",
-                "/api/pageant/editions/current/contestants"})
+        @GetMapping({PROTECTED, ADMIN, "/api/shop/orders/{orderNo}", "/api/restaurant/orders/{orderNo}"})
         String getEndpoint() {
             return "ok";
         }

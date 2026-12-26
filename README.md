@@ -103,6 +103,8 @@ Exécuter `mvn flyway:migrate` avec les variables de **Neon dev**, puis démarre
 
 Le service sérialise sous transaction les mises à jour, ouvertures et fermetures avec un verrou PostgreSQL sur `pageant_edition`. Les lectures publiques restent accessibles pendant ces opérations.
 
+`GET /api/pageant/editions/current/contestants` publie les candidates approuvées de l’édition ouverte dans l’ordre d’inscription. La réponse contient uniquement le nom, la ville, l’URL de la photo et la motivation. Elle renvoie `[]` quand l’édition ouverte n’a aucune candidate approuvée, ou `404 NO_OPEN_EDITION` en l’absence d’édition ouverte.
+
 ### Inscription au concours Miss Centrafrique
 
 `POST /api/pageant/register` accepte une candidature avec ou sans compte. Si un JWT Supabase valide est fourni, son UUID est associé automatiquement. La réponse `201` contient `registrationId` et le statut `SUBMITTED`.

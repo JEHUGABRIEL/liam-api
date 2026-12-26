@@ -1,7 +1,11 @@
 package com.liamgroupe.backend.pageant;
 
+import com.liamgroupe.backend.pageant.entity.ContestantRegistration;
 import com.liamgroupe.backend.pageant.entity.PageantEdition;
+import com.liamgroupe.backend.pageant.entity.RegistrationStatus;
+import com.liamgroupe.backend.pageant.repository.ContestantRegistrationRepository;
 import com.liamgroupe.backend.pageant.repository.PageantEditionRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -21,12 +25,17 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
+import static com.liamgroupe.backend.pageant.entity.RegistrationStatus.APPROVED;
+import static com.liamgroupe.backend.pageant.entity.RegistrationStatus.REJECTED;
+import static com.liamgroupe.backend.pageant.entity.RegistrationStatus.REVIEWING;
+import static com.liamgroupe.backend.pageant.entity.RegistrationStatus.SUBMITTED;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -51,6 +60,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PageantEditionIntegrationTest {
 
     private static final String CURRENT = "/api/pageant/editions/current";
+    private static final String CONTESTANTS = CURRENT + "/contestants";
+    private static final String PHOTO = "https://example.supabase.co/storage/v1/object/public/pageant-photos/photo.webp";
+    private static final LocalDateTime SUBMISSION_TIME = LocalDateTime.of(2025, 2, 15, 10, 0);
     private static final String ADMIN = "/api/admin/pageant/editions";
     private static final String CREATE_BODY = """
             {"year":2025,"title":"Miss Centrafrique 2025","registrationDeadline":"2025-06-30"}
@@ -60,6 +72,10 @@ class PageantEditionIntegrationTest {
     private MockMvc mvc;
     @Autowired
     private PageantEditionRepository editions;
+    @Autowired
+    private ContestantRegistrationRepository registrations;
+    @Autowired
+    private EntityManager entityManager;
     @MockBean
     private JwtDecoder decoder;
 
@@ -93,6 +109,46 @@ class PageantEditionIntegrationTest {
         edition(2025, false);
         mvc.perform(get(CURRENT)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NO_OPEN_EDITION"));
+    }
+
+    @Test
+    void publishesOnlyApprovedContestantsFromTheOpenEditionInStableOrder() throws Exception {
+        var current = edition(2025, true);
+        var closed = edition(2024, false);
+        contestant(current, 1, APPROVED, SUBMISSION_TIME.plusDays(1));
+        contestant(current, 2, APPROVED, SUBMISSION_TIME);
+        contestant(current, 3, APPROVED, SUBMISSION_TIME);
+        contestant(current, 4, SUBMITTED, SUBMISSION_TIME);
+        contestant(current, 5, SUBMITTED, SUBMISSION_TIME);
+        contestant(closed, 6, APPROVED, SUBMISSION_TIME.minusDays(1));
+        entityManager.clear();
+
+        mvc.perform(get(CONTESTANTS)).andExpect(status().isOk())
+                .andExpect(content().json("""
+                        [
+                          {"fullName":"Candidate 2","city":"Bangui","photoUrl":"%1$s","motivation":"Candidature"},
+                          {"fullName":"Candidate 3","city":"Bangui","photoUrl":"%1$s","motivation":"Candidature"},
+                          {"fullName":"Candidate 1","city":"Bangui","photoUrl":"%1$s","motivation":"Candidature"}
+                        ]
+                        """.formatted(PHOTO), true));
+    }
+
+    @Test
+    void returnsNotFoundWhenThereIsNoOpenEditionEvenWithApprovedContestants() throws Exception {
+        contestant(edition(2025, false), 1, APPROVED, SUBMISSION_TIME);
+
+        mvc.perform(get(CONTESTANTS)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NO_OPEN_EDITION"));
+    }
+
+    @Test
+    void returnsAnEmptyListWhenNoContestantHasBeenApproved() throws Exception {
+        var current = edition(2025, true);
+        contestant(current, 1, REVIEWING, SUBMISSION_TIME);
+        contestant(current, 2, REJECTED, SUBMISSION_TIME);
+
+        mvc.perform(get(CONTESTANTS)).andExpect(status().isOk())
+                .andExpect(content().json("[]", true));
     }
 
     @Test
@@ -227,6 +283,21 @@ class PageantEditionIntegrationTest {
         var edition = new PageantEdition(year, "Miss Centrafrique " + year, LocalDate.of(year, 6, 30));
         edition.setRegistrationOpen(open);
         return editions.saveAndFlush(edition);
+    }
+
+    private void contestant(PageantEdition edition, int number, RegistrationStatus status, LocalDateTime createdAt) {
+        var registration = new ContestantRegistration(edition, UUID.randomUUID(), "Candidate " + number,
+                "candidate" + number + "@example.test", "2367512345" + number, LocalDate.of(2000, 1, 1),
+                "Bangui", "Candidature", PHOTO);
+        registration.setStatus(status);
+        if (status == REJECTED) {
+            registration.setRejectionReason("Dossier incomplet");
+        }
+        var saved = registrations.saveAndFlush(registration);
+        entityManager.createNativeQuery("UPDATE contestant_registration SET created_at = :time WHERE id = :id")
+                .setParameter("time", createdAt)
+                .setParameter("id", saved.getId())
+                .executeUpdate();
     }
 
     private static MockHttpServletRequestBuilder asAdmin(MockHttpServletRequestBuilder request) {

@@ -29,5 +29,11 @@ public interface ContestantRegistrationRepository extends JpaRepository<Contesta
     @Query("select registration from ContestantRegistration registration where registration.id = :id")
     Optional<ContestantRegistration> findByIdForUpdate(@Param("id") Long id);
 
-    List<ContestantRegistration> findByEditionIdAndStatusOrderByCreatedAtAsc(Long editionId, RegistrationStatus status);
+    @Query("""
+            select registration from ContestantRegistration registration
+            where registration.edition.id = :editionId and registration.status = :status
+            order by registration.createdAt asc, registration.id asc
+            """)
+    List<ContestantRegistration> findByEditionIdAndStatusOrderByCreatedAtAsc(
+            @Param("editionId") Long editionId, @Param("status") RegistrationStatus status);
 }

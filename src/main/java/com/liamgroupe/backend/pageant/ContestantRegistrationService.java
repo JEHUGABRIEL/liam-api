@@ -1,5 +1,6 @@
 package com.liamgroupe.backend.pageant;
 
+import com.liamgroupe.backend.pageant.dto.ContestantPublicResponse;
 import com.liamgroupe.backend.pageant.dto.ContestantRegistrationAdminResponse;
 import com.liamgroupe.backend.pageant.dto.ContestantRegistrationRequest;
 import com.liamgroupe.backend.pageant.dto.ContestantRegistrationResponse;
@@ -28,6 +29,7 @@ import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -111,6 +113,15 @@ public class ContestantRegistrationService {
             }
             throw error;
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContestantPublicResponse> getApprovedContestantsForCurrentEdition() {
+        Long editionId = editions.getCurrentOpenEdition().id();
+        return registrations.findByEditionIdAndStatusOrderByCreatedAtAsc(editionId, APPROVED).stream()
+                .map(registration -> new ContestantPublicResponse(registration.getFullName(), registration.getCity(),
+                        registration.getPhotoUrl(), registration.getMotivation()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
