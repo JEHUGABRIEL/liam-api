@@ -30,6 +30,16 @@ java -jar target/liam-api-0.1.0-SNAPSHOT.jar --spring.profiles.active=prod
 
 Dans les deux profils, `GET http://localhost:8080/api/health` répond avec un statut HTTP 200 et le JSON `{"status":"UP"}` lorsque l’application est opérationnelle. En production, c’est la seule route Actuator exposée.
 
+## Démo sur Render Free
+
+Dans Render, créer un Blueprint à partir du dépôt API et de la branche `deploy/render-free`. Le Blueprint crée le service Docker `liam-api-demo` à Francfort, lance Spring avec le profil `prod` et vérifie `/api/health` sur le port `10000`.
+
+Renseigner les variables demandées dans le tableau de bord Render avec les URL JDBC **Pooled** et **Direct** de `liam-groupe-dev`, le rôle et le mot de passe Neon dev, ainsi que les URL Supabase et la clé serveur du projet d’authentification. Spring valide les JWT émis par ce même projet. Les guides [Connexion Neon](#connexion-neon) et [Supabase Auth et Storage](#supabase-auth-et-storage) détaillent les valeurs attendues.
+
+Après le déploiement, vérifier que `/api/health` renvoie `{"status":"UP"}` et que `GET /api/fitness/plans` répond `200`. Pour tester le site, utiliser l’URL HTTPS du service comme `API_URL` dans l’environnement Preview de Vercel et redéployer la branche frontend `feat/souscription-gfitness`. Une formule active dans Neon dev est nécessaire pour tester une souscription.
+
+Le service gratuit se met en veille en période d’inactivité. Il sert à la recette interactive. Les tâches Spring planifiées peuvent manquer leur heure si le service est en veille.
+
 ## Connexion Neon
 
 Utiliser `liam-groupe-dev` en développement et `liam-groupe-prod` en production. Chaque projet utilise PostgreSQL 16 et possède sa propre base `liam_groupe` et son propre rôle `liam_backend`.
