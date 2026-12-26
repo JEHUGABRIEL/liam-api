@@ -38,6 +38,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -241,6 +242,23 @@ public class ShopOrderService {
             }
         }
         return false;
+    }
+
+    @Transactional
+    public List<String> cancelExpiredGuestOrders(LocalDateTime nowUtc, long expirationHours) {
+        LocalDateTime cutoff = nowUtc.minusHours(expirationHours);
+        var candidates = orders.findByStatusAndCreatedAtBefore(ShopOrderStatus.PENDING_WHATSAPP, cutoff).stream()
+                .filter(order -> order.getUserId() == null)
+                .sorted(Comparator.comparing(ShopOrder::getId))
+                .toList();
+
+        List<String> cancelled = new ArrayList<>();
+        for (ShopOrder order : candidates) {
+            if (orders.cancelExpiredGuestOrder(order.getId(), cutoff, nowUtc) == 1) {
+                cancelled.add(order.getOrderNo());
+            }
+        }
+        return List.copyOf(cancelled);
     }
 
     private record OrderLine(ShopProduct product, int quantity) {

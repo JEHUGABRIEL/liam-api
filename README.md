@@ -161,6 +161,12 @@ Les trois routes exigent un JWT `ROLE_ADMIN`.
 
 Le parcours nominal est `PENDING_WHATSAPP` → `CONFIRMED` → `PREPARING` → `COMPLETED`. L’annulation est possible jusqu’à la préparation incluse. `COMPLETED` et `CANCELLED` sont terminaux.
 
+### Expiration des commandes invitées boutique
+
+Chaque jour à 2 h, heure de Bangui, la tâche annule les commandes invitées encore `PENDING_WHATSAPP` et strictement plus anciennes que le délai configuré. Les dates de création sont comparées en UTC. Le délai est de 24 heures par défaut et se règle avec `LIAM_SHOP_GUEST_ORDER_EXPIRATION_HOURS` (`liam.shop.guest-order.expiration-hours`).
+
+Chaque exécution traite les annulations dans une transaction unique. Les logs associent le résultat ou l’erreur au `traceId` de l’exécution. Le résultat contient le nombre et les références des commandes annulées après validation de la transaction.
+
 ## Supabase Auth et Storage
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.
