@@ -8,6 +8,8 @@ import com.liamgroupe.backend.restaurant.RestaurantOrderService;
 import com.liamgroupe.backend.restaurant.repository.RestaurantMenuItemRepository;
 import com.liamgroupe.backend.restaurant.repository.RestaurantOrderRepository;
 import com.liamgroupe.backend.shop.ShopOrderService;
+import com.liamgroupe.backend.shop.dto.ShopOrderPublicResponse;
+import com.liamgroupe.backend.shop.entity.ShopOrderStatus;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.ECDSASigner;
@@ -39,6 +41,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -47,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.SET_COOKIE;
 import static org.springframework.http.HttpHeaders.WWW_AUTHENTICATE;
@@ -227,7 +231,7 @@ class SecurityIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/shop/orders/ORD-1", "/api/restaurant/orders/ORD-1",
+    @ValueSource(strings = {"/api/restaurant/orders/ORD-1",
             "/api/pageant/editions/current", "/api/pageant/editions/current/contestants"})
     void allowsOnlyThePublicGetRoutes(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isOk());
@@ -239,6 +243,18 @@ class SecurityIntegrationTest {
         mvc.perform(post("/api/pageant/register").contentType("application/json").content("""
                 {"fullName":"Candidate de test","phone":"23675123456","birthDate":"1998-05-12","city":"Bangui"}
                 """)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void allowsReadingAGuestShopOrderWithoutAuthentication() throws Exception {
+        String orderNo = "ORD-20250115-0001";
+        String path = "/api/shop/orders/" + orderNo;
+        when(shopOrders.findByOrderNo(orderNo)).thenReturn(new ShopOrderPublicResponse(orderNo,
+                ShopOrderStatus.PENDING_WHATSAPP, BigDecimal.ZERO, Instant.parse("2025-01-15T10:30:00Z"), List.of()));
+
+        mvc.perform(get(path)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderNo").value(orderNo));
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
     }
 
     @ParameterizedTest
@@ -319,7 +335,7 @@ class SecurityIntegrationTest {
     @TestComponent
     static class TestEndpoints {
 
-        @GetMapping({PROTECTED, ADMIN, "/api/shop/orders/{orderNo}", "/api/restaurant/orders/{orderNo}"})
+        @GetMapping({PROTECTED, ADMIN, "/api/restaurant/orders/{orderNo}"})
         String getEndpoint() {
             return "ok";
         }
