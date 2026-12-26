@@ -1,8 +1,11 @@
 package com.liamgroupe.backend.shared.util;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.liamgroupe.backend.shared.config.SupabaseLocalTest;
 import com.liamgroupe.backend.shared.config.SupabaseProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -27,8 +30,17 @@ public class SupabaseStorageClient {
     private final URI storageUri;
 
     public SupabaseStorageClient(RestClient.Builder builder, SupabaseProperties properties) {
+        this(builder, properties, false);
+    }
+
+    @Autowired
+    public SupabaseStorageClient(RestClient.Builder builder, SupabaseProperties properties, Environment environment) {
+        this(builder, properties, SupabaseLocalTest.allowsHttp(environment, properties.url()));
+    }
+
+    private SupabaseStorageClient(RestClient.Builder builder, SupabaseProperties properties, boolean localTest) {
         URI projectUri = properties.url();
-        if (!"https".equalsIgnoreCase(projectUri.getScheme()) || projectUri.getHost() == null
+        if ((!localTest && !"https".equalsIgnoreCase(projectUri.getScheme())) || projectUri.getHost() == null
                 || projectUri.getUserInfo() != null || projectUri.getQuery() != null || projectUri.getFragment() != null) {
             throw new IllegalArgumentException("SUPABASE_URL doit être une URL HTTPS de projet.");
         }

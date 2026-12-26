@@ -7,6 +7,7 @@ import com.liamgroupe.backend.pageant.dto.ContestantRegistrationResponse;
 import com.liamgroupe.backend.pageant.entity.ContestantRegistration;
 import com.liamgroupe.backend.pageant.entity.RegistrationStatus;
 import com.liamgroupe.backend.pageant.repository.ContestantRegistrationRepository;
+import com.liamgroupe.backend.shared.config.SupabaseLocalTest;
 import com.liamgroupe.backend.shared.config.SupabaseProperties;
 import com.liamgroupe.backend.shared.exception.BusinessRuleException;
 import com.liamgroupe.backend.shared.exception.ConflictException;
@@ -16,6 +17,7 @@ import com.liamgroupe.backend.shared.security.CurrentUserProvider;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -57,22 +59,30 @@ public class ContestantRegistrationService {
     private final ContestantRegistrationRepository registrations;
     private final CurrentUserProvider currentUser;
     private final URI supabaseUrl;
+    private final boolean localSupabase;
     private final int minAge;
     private final Clock clock;
 
     @Autowired
     public ContestantRegistrationService(PageantEditionService editions,
             ContestantRegistrationRepository registrations, CurrentUserProvider currentUser,
-            SupabaseProperties supabase, @Value("${liam.pageant.min-age}") int minAge) {
-        this(editions, registrations, currentUser, supabase.url(), minAge, Clock.systemUTC());
+            SupabaseProperties supabase, @Value("${liam.pageant.min-age}") int minAge, Environment environment) {
+        this(editions, registrations, currentUser, supabase.url(), minAge, Clock.systemUTC(),
+                SupabaseLocalTest.allowsHttp(environment, supabase.url()));
     }
 
     ContestantRegistrationService(PageantEditionService editions, ContestantRegistrationRepository registrations,
             CurrentUserProvider currentUser, URI supabaseUrl, int minAge, Clock clock) {
+        this(editions, registrations, currentUser, supabaseUrl, minAge, clock, false);
+    }
+
+    private ContestantRegistrationService(PageantEditionService editions, ContestantRegistrationRepository registrations,
+            CurrentUserProvider currentUser, URI supabaseUrl, int minAge, Clock clock, boolean localSupabase) {
         this.editions = editions;
         this.registrations = registrations;
         this.currentUser = currentUser;
         this.supabaseUrl = supabaseUrl;
+        this.localSupabase = localSupabase;
         this.minAge = minAge;
         this.clock = clock;
     }
@@ -224,9 +234,12 @@ public class ContestantRegistrationService {
             throw new ValidationException(INVALID_PHOTO);
         }
         String path = uri.getPath();
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+        boolean validTransport = localSupabase
+                ? "http".equalsIgnoreCase(uri.getScheme()) && uri.getPort() == supabaseUrl.getPort()
+                : "https".equalsIgnoreCase(uri.getScheme()) && (uri.getPort() == -1 || uri.getPort() == 443);
+        if (!validTransport || uri.getHost() == null
                 || !uri.getHost().equalsIgnoreCase(supabaseUrl.getHost())
-                || uri.getRawUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443)
+                || uri.getRawUserInfo() != null
                 || path == null || !path.startsWith(PHOTO_BUCKET_PATH) || path.length() == PHOTO_BUCKET_PATH.length()
                 || path.contains("\\")
                 || Arrays.stream(path.split("/")).anyMatch(segment -> segment.equals(".") || segment.equals(".."))) {

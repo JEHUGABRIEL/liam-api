@@ -17,7 +17,7 @@ public record ContestantRegistrationRequest(
         @NotNull LocalDate birthDate,
         @NotBlank @Size(max = 100) String city,
         @Size(max = 2000) String motivation,
-        @URL(protocol = "https") @Size(max = 500) String photoUrl
+        @URL @Size(max = 500) String photoUrl
 ) {
     public static final String PHONE_PATTERN = "^\\+?[0-9\\s\\-]{8,20}$";
 
