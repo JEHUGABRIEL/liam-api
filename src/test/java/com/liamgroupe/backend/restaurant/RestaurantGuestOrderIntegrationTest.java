@@ -29,7 +29,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItems;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -111,6 +113,52 @@ class RestaurantGuestOrderIntegrationTest {
         assertThat((BigDecimal) order.get("total_amount")).isEqualByComparingTo("18000.00");
         assertThat(jdbc.queryForList("SELECT unit_price FROM restaurant_order_item WHERE order_id = ? ORDER BY id",
                 BigDecimal.class, order.get("id"))).containsExactly(new BigDecimal("8000.00"), new BigDecimal("5000.00"));
+    }
+
+    @Test
+    void exposesOnlyPublicFieldsWithoutAuthentication() throws Exception {
+        String location = send("""
+                {"items":[{"menuItemId":%d,"quantity":1}],"guestName":"%s",
+                 "guestPhone":"+236 75 00 00 00","tableNumber":"T5"}
+                """.formatted(menuIds.getFirst(), guestName)).andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+        assertThat(location).startsWith("/api/restaurant/orders/");
+        String orderNo = location.substring(location.lastIndexOf('/') + 1);
+        jdbc.update("""
+                UPDATE restaurant_order SET created_at = TIMESTAMP '2025-01-15 12:00:00', status = 'READY'
+                WHERE order_no = ?
+                """, orderNo);
+
+        mvc.perform(get(location)).andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {
+                          "orderNo": "%s",
+                          "status": "READY",
+                          "totalAmount": 8000.00,
+                          "createdAt": "2025-01-15T12:00:00Z",
+                          "items": [{"itemName": "Poulet braisé", "quantity": 1, "unitPrice": 8000.00}]
+                        }
+                        """.formatted(orderNo), true));
+    }
+
+    @Test
+    void returnsNotFoundForAnUnknownOrAccountOrder() throws Exception {
+        assertPublicOrderNotFound("OGAB-20000101-0000");
+        String orderNo = "OGAB-20991231-0102";
+        var order = orders.saveAndFlush(new RestaurantOrder(orderNo, UUID.randomUUID(), null, null, "T5", BigDecimal.ZERO));
+        try {
+            assertPublicOrderNotFound(orderNo);
+        } finally {
+            orders.deleteById(order.getId());
+        }
+    }
+
+    private void assertPublicOrderNotFound(String orderNo) throws Exception {
+        String path = "/api/restaurant/orders/" + orderNo;
+        mvc.perform(get(path)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Commande introuvable"))
+                .andExpect(jsonPath("$.path").value(path));
     }
 
     @Test

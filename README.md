@@ -167,6 +167,16 @@ Chaque jour à 2 h, heure de Bangui, la tâche annule les commandes invitées en
 
 Chaque exécution traite les annulations dans une transaction unique. Les logs associent le résultat ou l’erreur au `traceId` de l’exécution. Le résultat contient le nombre et les références des commandes annulées après validation de la transaction.
 
+### Suivi et administration des commandes OGAB
+
+`GET /api/restaurant/orders/{orderNo}` permet de suivre une commande invitée sans compte. Le DTO public contient le numéro, le statut, le total, la date de création UTC et les articles. Une référence inconnue ou liée à un compte renvoie `404`.
+
+Les routes sous `/api/admin/restaurant/orders` exigent `ROLE_ADMIN`.
+
+- `GET /api/admin/restaurant/orders` liste les commandes de la plus récente à la plus ancienne, puis par identifiant décroissant en cas d’égalité. Les filtres `status`, `dateFrom` et `dateTo` sont facultatifs. Les dates `YYYY-MM-DD` sont inclusives en UTC. La pagination commence à `page=0`, avec `size=20` par défaut et une taille de `1` à `100`.
+- `GET /api/admin/restaurant/orders/{id}` renvoie le détail, avec les coordonnées, la table et les articles.
+- `PATCH /api/admin/restaurant/orders/{id}/status` reçoit le nouveau `status`. Le parcours nominal est `PENDING_WHATSAPP` → `CONFIRMED` → `PREPARING` → `READY` → `SERVED`. L’annulation est possible jusqu’à `READY` inclus. `SERVED` et `CANCELLED` sont terminaux. Une transition interdite renvoie `422`.
+
 ## Supabase Auth et Storage
 
 Supabase gère l’identité et les fichiers. Neon héberge la base métier. Les identifiants utilisateur stockés sur Neon sont les UUID de Supabase Auth, sans table utilisateur locale ni clé étrangère vers `auth.users`.
