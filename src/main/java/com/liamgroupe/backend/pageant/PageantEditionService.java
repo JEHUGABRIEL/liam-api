@@ -15,6 +15,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZoneOffset;
@@ -35,6 +36,12 @@ public class PageantEditionService {
                         "Aucune édition de Miss Centrafrique n’est ouverte aux inscriptions."));
         return new PageantEditionPublicResponse(edition.getId(), edition.getYear(), edition.getTitle(),
                 edition.getRegistrationDeadline(), edition.isRegistrationOpen());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public PageantEdition getCurrentOpenEditionForRegistration() {
+        return editions.findFirstForRegistrationByRegistrationOpenTrue()
+                .orElseThrow(() -> new BusinessRuleException("Les inscriptions sont fermées"));
     }
 
     @Transactional(readOnly = true)

@@ -103,6 +103,14 @@ Exécuter `mvn flyway:migrate` avec les variables de **Neon dev**, puis démarre
 
 Le service sérialise sous transaction les mises à jour, ouvertures et fermetures avec un verrou PostgreSQL sur `pageant_edition`. Les lectures publiques restent accessibles pendant ces opérations.
 
+### Inscription au concours Miss Centrafrique
+
+`POST /api/pageant/register` accepte une candidature avec ou sans compte. Si un JWT Supabase valide est fourni, son UUID est associé automatiquement. La réponse `201` contient `registrationId` et le statut `SUBMITTED`.
+
+Le téléphone est obligatoire. Le backend stocke ses chiffres, ainsi que l’e-mail facultatif en minuscules sans espaces en bordure. Un contact déjà inscrit pour la même édition renvoie `409`. L’âge minimal (`liam.pageant.min-age`, 18 ans par défaut) et la date limite inclusive sont évalués avec la date locale de Bangui. Une édition fermée ou une échéance dépassée donne `422`.
+
+La photo est facultative. Lorsqu’elle est fournie, transmettre l’URL HTTPS publique du bucket `pageant-photos` du projet Supabase configuré. L’adresse est conservée telle quelle.
+
 ### Formules GFitness
 
 `GET /api/fitness/plans` liste les formules actives avec `id`, `name`, `description`, `durationDays` et `price`.

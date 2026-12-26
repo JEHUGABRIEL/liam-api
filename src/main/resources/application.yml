@@ -32,6 +32,8 @@ supabase:
   service-role-key: ${SUPABASE_SERVICE_ROLE_KEY}
 
 liam:
+  pageant:
+    min-age: 18
   whatsapp:
     shop:
       number: ${LIAM_WHATSAPP_SHOP_NUMBER:}

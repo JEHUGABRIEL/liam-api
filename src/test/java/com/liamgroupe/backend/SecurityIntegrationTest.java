@@ -2,6 +2,7 @@ package com.liamgroupe.backend;
 
 import com.liamgroupe.backend.fitness.SubscriptionPlanService;
 import com.liamgroupe.backend.fitness.SubscriptionService;
+import com.liamgroupe.backend.pageant.ContestantRegistrationService;
 import com.liamgroupe.backend.pageant.PageantEditionService;
 import com.liamgroupe.backend.restaurant.RestaurantOrderService;
 import com.liamgroupe.backend.restaurant.repository.RestaurantMenuItemRepository;
@@ -36,7 +37,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.InetSocketAddress;
@@ -67,7 +67,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(SecurityIntegrationTest.TestEndpoints.class)
 @MockBean({RestaurantOrderService.class, RestaurantOrderRepository.class, RestaurantMenuItemRepository.class,
-        SubscriptionPlanService.class, SubscriptionService.class, PageantEditionService.class})
+        SubscriptionPlanService.class, SubscriptionService.class, PageantEditionService.class,
+        ContestantRegistrationService.class})
 class SecurityIntegrationTest {
 
     @MockBean
@@ -235,7 +236,9 @@ class SecurityIntegrationTest {
 
     @Test
     void allowsPublicPageantRegistration() throws Exception {
-        mvc.perform(post("/api/pageant/register")).andExpect(status().isOk());
+        mvc.perform(post("/api/pageant/register").contentType("application/json").content("""
+                {"fullName":"Candidate de test","phone":"23675123456","birthDate":"1998-05-12","city":"Bangui"}
+                """)).andExpect(status().isCreated());
     }
 
     @ParameterizedTest
@@ -322,9 +325,5 @@ class SecurityIntegrationTest {
             return "ok";
         }
 
-        @PostMapping("/api/pageant/register")
-        String postEndpoint() {
-            return "ok";
-        }
     }
 }
