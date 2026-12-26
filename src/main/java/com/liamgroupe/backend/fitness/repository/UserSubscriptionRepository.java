@@ -5,10 +5,12 @@ import com.liamgroupe.backend.fitness.entity.UserSubscription;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +25,16 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
     Page<UserSubscription> findByUserIdOrderByCreatedAtDesc(@Param("userId") UUID userId, Pageable pageable);
 
     List<UserSubscription> findByStatusAndEndDateBefore(SubscriptionStatus status, LocalDate threshold);
+
+    @Modifying
+    @Query("""
+            update UserSubscription s
+               set s.status = com.liamgroupe.backend.fitness.entity.SubscriptionStatus.EXPIRED, s.updatedAt = :updatedAt
+             where s.id = :id and s.status = com.liamgroupe.backend.fitness.entity.SubscriptionStatus.ACTIVE
+               and s.endDate < :today
+            """)
+    int expireIfOverdue(@Param("id") Long id, @Param("today") LocalDate today,
+            @Param("updatedAt") LocalDateTime updatedAt);
 
     Page<UserSubscription> findByStatus(SubscriptionStatus status, Pageable pageable);
 }

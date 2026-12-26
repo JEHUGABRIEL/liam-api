@@ -2,6 +2,7 @@ package com.liamgroupe.backend;
 
 import com.liamgroupe.backend.fitness.SubscriptionPlanService;
 import com.liamgroupe.backend.fitness.SubscriptionService;
+import com.liamgroupe.backend.fitness.repository.UserSubscriptionRepository;
 import com.liamgroupe.backend.pageant.ContestantRegistrationService;
 import com.liamgroupe.backend.pageant.PageantEditionService;
 import com.liamgroupe.backend.restaurant.RestaurantOrderService;
@@ -10,6 +11,7 @@ import com.liamgroupe.backend.restaurant.repository.RestaurantOrderRepository;
 import com.liamgroupe.backend.shop.ShopOrderService;
 import com.liamgroupe.backend.shop.dto.ShopOrderPublicResponse;
 import com.liamgroupe.backend.shop.entity.ShopOrderStatus;
+import com.liamgroupe.backend.shop.repository.ShopOrderRepository;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.ECDSASigner;
@@ -72,7 +74,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityIntegrationTest.TestEndpoints.class)
 @MockBean({RestaurantOrderService.class, RestaurantOrderRepository.class, RestaurantMenuItemRepository.class,
         SubscriptionPlanService.class, SubscriptionService.class, PageantEditionService.class,
-        ContestantRegistrationService.class})
+        ContestantRegistrationService.class, UserSubscriptionRepository.class, ShopOrderRepository.class})
 class SecurityIntegrationTest {
 
     @MockBean

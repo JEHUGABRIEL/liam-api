@@ -144,6 +144,12 @@ Une formule inactive ou inconnue renvoie `422`. Un abonnement `ACTIVE` existant 
 
 Les deux routes exigent un JWT et filtrent en base sur l’UUID issu du `sub`. Elles retournent le même DTO utilisateur que la souscription.
 
+### Expiration des abonnements GFitness
+
+Chaque jour à 2 h 10, heure de Bangui, la tâche GFitness passe en `EXPIRED` les abonnements encore `ACTIVE` dont `end_date` est strictement antérieure à la date locale. Un abonnement reste valide jusqu’à la fin de son dernier jour. L’expiration libère la place d’abonnement actif, et les écritures sont horodatées en UTC.
+
+Le traitement s’exécute dans une transaction unique. Les logs contiennent le `traceId` et, après validation de la transaction, le nombre et les identifiants des abonnements expirés.
+
 ### Précommande invitée boutique
 
 `POST /api/shop/orders/guest` accepte une liste `items` avec `productId` et `quantity`, ainsi que `guestName` et `guestPhone`. Le serveur calcule le total à partir du catalogue. La réponse `201 Created` contient `orderNo`, `totalAmount` et `whatsappUrl`, avec un en-tête `Location` vers la référence de commande. Le frontend ouvre le lien WhatsApp.
