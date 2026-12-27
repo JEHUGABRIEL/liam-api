@@ -1,0 +1,68 @@
+name: Docker smoke test
+
+on:
+  push:
+    branches:
+      - ticket-028b/dockerisation
+  pull_request:
+    branches:
+      - develop
+      - main
+    paths:
+      - .github/workflows/docker-smoke.yml
+      - .dockerignore
+      - Dockerfile
+      - docker-compose.yml
+      - pom.xml
+      - src/**
+
+permissions:
+  contents: read
+
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: liam-docker-smoke
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure isolated smoke test
+        run: |
+          umask 077
+          cat > .env <<EOF
+          DB_URL=jdbc:postgresql://postgres:5432/liam_groupe
+          DB_MIGRATION_URL=jdbc:postgresql://postgres:5432/liam_groupe
+          DB_USERNAME=liam_backend
+          DB_PASSWORD=$(openssl rand -hex 24)
+          SUPABASE_URL=https://example.invalid
+          SUPABASE_JWKS_URL=https://example.invalid/auth/v1/.well-known/jwks.json
+          SUPABASE_SERVICE_ROLE_KEY=container-smoke-placeholder
+          EOF
+      - name: Build Docker image
+        run: docker build -t liam-backend:local .
+      - name: Verify Compose startup
+        run: |
+          docker compose config --quiet
+          docker compose up --wait --wait-timeout 120 --no-build
+          test "$(curl --fail --silent --show-error http://127.0.0.1:8080/api/health)" = '{"status":"UP"}'
+          docker compose exec -T backend sh -ec 'test "$(id -un)" = app && ! command -v javac && ! command -v mvn'
+          docker compose stop backend
+      - name: Verify standalone container
+        run: |
+          docker run --detach --name liam-backend-standalone --network "${COMPOSE_PROJECT_NAME}_default" \
+            -p 8080:8080 --env-file .env liam-backend:local
+          timeout 120 bash -c 'until [ "$(docker inspect --format "{{.State.Health.Status}}" liam-backend-standalone)" = healthy ]; do sleep 2; done'
+          test "$(curl --fail --silent --show-error http://127.0.0.1:8080/api/health)" = '{"status":"UP"}'
+      - name: Show container logs on failure
+        if: failure()
+        run: |
+          docker compose logs --no-color || true
+          docker logs liam-backend-standalone || true
+      - name: Clean up smoke environment
+        if: always()
+        run: |
+          docker rm --force liam-backend-standalone 2>/dev/null || true
+          docker compose down --volumes

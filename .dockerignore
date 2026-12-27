@@ -1,0 +1,11 @@
+*
+!pom.xml
+!src/
+!src/**
+target/
+.git/
+.idea/
+*.md
+**/*.md
+**/.env
+**/.env.*

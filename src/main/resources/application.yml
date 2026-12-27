@@ -20,6 +20,7 @@ spring:
         format_sql: true
   flyway:
     enabled: true
+    lock-retry-count: ${FLYWAY_LOCK_RETRY_COUNT:50}
     url: ${DB_MIGRATION_URL}
     user: ${DB_USERNAME}
     password: ${DB_PASSWORD}

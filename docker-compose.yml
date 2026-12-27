@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: liam_groupe
+      POSTGRES_USER: ${DB_USERNAME:-liam_backend}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Renseigner DB_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    build: .
+    image: liam-backend:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/liam_groupe
+      DB_MIGRATION_URL: jdbc:postgresql://postgres:5432/liam_groupe
+      DB_USERNAME: ${DB_USERNAME:-liam_backend}
+      DB_PASSWORD: ${DB_PASSWORD:?Renseigner DB_PASSWORD dans .env}
+      SUPABASE_URL: ${SUPABASE_URL:?Renseigner SUPABASE_URL dans .env}
+      SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:?Renseigner SUPABASE_JWKS_URL dans .env}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Renseigner SUPABASE_SERVICE_ROLE_KEY dans .env}
+      LIAM_CORS_ALLOWED_ORIGINS: ${LIAM_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001}
+      LIAM_WHATSAPP_SHOP_NUMBER: ${LIAM_WHATSAPP_SHOP_NUMBER:-}
+      LIAM_WHATSAPP_RESTAURANT_NUMBER: ${LIAM_WHATSAPP_RESTAURANT_NUMBER:-}
+      LIAM_SHOP_GUEST_ORDER_EXPIRATION_HOURS: ${LIAM_SHOP_GUEST_ORDER_EXPIRATION_HOURS:-24}
+      LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS: ${LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS:-24}
+
+volumes:
+  pgdata:
