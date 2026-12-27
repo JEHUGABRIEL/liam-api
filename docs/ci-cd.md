@@ -6,7 +6,7 @@ Le workflow **Backend CI** utilise Java 21 et un PostgreSQL jetable. Il exécute
 
 Sur les branches `main` et `develop`, créer une règle exigeant une PR et le check **Maven, Flyway et Spotless** réussi. Laisser tourner le check sur une première PR pour pouvoir le sélectionner dans les réglages.
 
-Les E2E Playwright sont disponibles à la demande depuis **Backend CI**, via l’option `run_e2e`. Un push sur `develop` les exécute avant le déploiement staging. Le rapport HTML est disponible dans les artefacts de la CI. Le secret GitHub `E2E_DATABASE_URL` pointe vers la base Neon dédiée du TICKET-027. Le paramètre manuel `frontend_ref` ou la variable `E2E_FRONTEND_REF` permet de sélectionner la révision du frontend à tester. Une révision validée du TICKET-027 est utilisée par défaut.
+Les E2E Playwright sont disponibles à la demande depuis **Backend CI**, via l’option `run_e2e`. Un push sur `develop` les exécute avant le déploiement staging. Le rapport HTML est disponible dans les artefacts de la CI. Le secret GitHub `E2E_DATABASE_URL` pointe vers la base Neon dédiée du TICKET-027. Le paramètre manuel `frontend_ref` ou la variable `E2E_FRONTEND_REF` permet de sélectionner la révision du frontend à tester. La révision de référence inclut la recette du back-office du TICKET-030.
 
 ## Staging et production
 
