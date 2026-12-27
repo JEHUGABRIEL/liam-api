@@ -7,7 +7,7 @@ Socle du monolithe modulaire LIAM Groupe, construit avec Spring Boot 3.3 et Java
 - JDK 21. Vérifier avec `java -version`.
 - Apache Maven 3.6.3 ou supérieur. Vérifier avec `mvn -version`.
 - Docker pour les services du développement local qui en ont besoin.
-- Accès à PostgreSQL sur Neon pour démarrer l’application. Les tests HTTP de `mvn clean verify` utilisent une configuration autonome.
+- Accès à PostgreSQL sur Neon ou à une instance PostgreSQL locale. Les tests HTTP de `mvn clean verify` utilisent une configuration autonome.
 - Variables Supabase Auth et Storage pour le lancement de l’application.
 
 ## Build et lancement
@@ -29,6 +29,29 @@ java -jar target/liam-api-0.1.0-SNAPSHOT.jar --spring.profiles.active=prod
 ```
 
 Dans les deux profils, `GET http://localhost:8080/api/health` répond avec un statut HTTP 200 et le JSON `{"status":"UP"}` lorsque l’application est opérationnelle. En production, c’est la seule route Actuator exposée.
+
+## Démarrer avec Docker
+
+Docker et le plugin Docker Compose suffisent pour construire et lancer l’image. La construction Maven se déroule dans le premier étage. L’image d’exécution utilise le JRE 21 Alpine et lance le JAR avec l’utilisateur `app`.
+
+Copier [`.env.example`](.env.example) vers `.env`. Pour lancer le conteneur seul, renseigner `DB_URL` et `DB_MIGRATION_URL` avec des adresses JDBC accessibles depuis celui-ci, ainsi que `DB_USERNAME` et `DB_PASSWORD` pour cette base. Utiliser `SUPABASE_URL`, `SUPABASE_JWKS_URL` et `SUPABASE_SERVICE_ROLE_KEY` du projet de développement ou de test. Les numéros WhatsApp des deux établissements servent aux commandes invitées. `LIAM_CORS_ALLOWED_ORIGINS` sert aux appels depuis le frontend.
+
+```sh
+docker build -t liam-backend:local .
+docker run --rm -p 8080:8080 --env-file .env liam-backend:local
+```
+
+Pour utiliser PostgreSQL local avec Compose, renseigner dans `.env` un mot de passe local dans `DB_PASSWORD` et conserver les variables Supabase de développement. Compose configure les deux URL JDBC vers son service PostgreSQL et utilise `DB_USERNAME` comme rôle local, avec `liam_backend` par défaut. Flyway applique les migrations au démarrage, après que PostgreSQL est prêt.
+
+```sh
+docker compose up --build --wait
+curl -fsS http://localhost:8080/api/health
+docker compose down
+```
+
+Compose publie le backend et PostgreSQL sur les ports locaux 8080 et 5432. `docker compose down` conserve le volume PostgreSQL `pgdata`. Le frontend peut tourner séparément sur le port 3000 ou 3001 avec `NEXT_PUBLIC_API_URL=http://localhost:8080`.
+
+L’image vérifie aussi `/api/health` depuis le conteneur. Le workflow GitHub Actions **Docker smoke test** vérifie le démarrage avec Compose et avec `docker run`, sur un PostgreSQL éphémère.
 
 ## Connexion Neon
 
