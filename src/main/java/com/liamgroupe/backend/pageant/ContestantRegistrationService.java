@@ -18,6 +18,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -60,29 +61,34 @@ public class ContestantRegistrationService {
     private final CurrentUserProvider currentUser;
     private final URI supabaseUrl;
     private final boolean localSupabase;
+    private final String photoBucketPath;
     private final int minAge;
     private final Clock clock;
 
     @Autowired
     public ContestantRegistrationService(PageantEditionService editions,
             ContestantRegistrationRepository registrations, CurrentUserProvider currentUser,
-            SupabaseProperties supabase, @Value("${liam.pageant.min-age}") int minAge, Environment environment) {
-        this(editions, registrations, currentUser, supabase.url(), minAge, Clock.systemUTC(),
-                SupabaseLocalTest.allowsHttp(environment, supabase.url()));
+            SupabaseProperties supabase, @Value("${liam.pageant.min-age}") int minAge, Environment environment,
+            @Value("${liam.neon.storage-url:}") String neonStorageUrl) {
+        this(editions, registrations, currentUser, environment.acceptsProfiles(Profiles.of("neon-poc & !prod"))
+                        ? URI.create(neonStorageUrl) : supabase.url(), minAge, Clock.systemUTC(),
+                SupabaseLocalTest.allowsHttp(environment, supabase.url()),
+                environment.acceptsProfiles(Profiles.of("neon-poc & !prod")) ? "/pageant-photos/" : PHOTO_BUCKET_PATH);
     }
 
     ContestantRegistrationService(PageantEditionService editions, ContestantRegistrationRepository registrations,
             CurrentUserProvider currentUser, URI supabaseUrl, int minAge, Clock clock) {
-        this(editions, registrations, currentUser, supabaseUrl, minAge, clock, false);
+        this(editions, registrations, currentUser, supabaseUrl, minAge, clock, false, PHOTO_BUCKET_PATH);
     }
 
     private ContestantRegistrationService(PageantEditionService editions, ContestantRegistrationRepository registrations,
-            CurrentUserProvider currentUser, URI supabaseUrl, int minAge, Clock clock, boolean localSupabase) {
+            CurrentUserProvider currentUser, URI supabaseUrl, int minAge, Clock clock, boolean localSupabase, String photoBucketPath) {
         this.editions = editions;
         this.registrations = registrations;
         this.currentUser = currentUser;
         this.supabaseUrl = supabaseUrl;
         this.localSupabase = localSupabase;
+        this.photoBucketPath = photoBucketPath;
         this.minAge = minAge;
         this.clock = clock;
     }
@@ -240,7 +246,7 @@ public class ContestantRegistrationService {
         if (!validTransport || uri.getHost() == null
                 || !uri.getHost().equalsIgnoreCase(supabaseUrl.getHost())
                 || uri.getRawUserInfo() != null
-                || path == null || !path.startsWith(PHOTO_BUCKET_PATH) || path.length() == PHOTO_BUCKET_PATH.length()
+                || path == null || !path.startsWith(photoBucketPath) || path.length() == photoBucketPath.length()
                 || path.contains("\\")
                 || Arrays.stream(path.split("/")).anyMatch(segment -> segment.equals(".") || segment.equals(".."))) {
             throw new ValidationException(INVALID_PHOTO);

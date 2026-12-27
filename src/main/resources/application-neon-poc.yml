@@ -1,0 +1,13 @@
+supabase:
+  url: https://unused.invalid
+  jwks-url: https://unused.invalid/.well-known/jwks.json
+  service-role-key: unused
+
+liam:
+  neon:
+    auth-url: ${NEON_POC_AUTH_URL}
+    admin-ids: ${NEON_POC_ADMIN_IDS}
+    storage-url: ${NEON_POC_STORAGE_URL}
+    storage-region: ${NEON_POC_STORAGE_REGION:eu-central-1}
+    storage-key: ${NEON_POC_STORAGE_KEY}
+    storage-secret: ${NEON_POC_STORAGE_SECRET}
