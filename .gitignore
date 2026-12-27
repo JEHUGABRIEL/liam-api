@@ -3,3 +3,5 @@ target/
 *.log
 .idea/
 *.iml
+ops/supabase-dev/supabase/.temp/
+ops/supabase-dev/supabase/signing_keys.json

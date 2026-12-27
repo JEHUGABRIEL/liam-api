@@ -22,8 +22,8 @@ spring:
     enabled: true
     lock-retry-count: ${FLYWAY_LOCK_RETRY_COUNT:50}
     url: ${DB_MIGRATION_URL}
-    user: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    user: ${DB_MIGRATION_USERNAME:${DB_USERNAME}}
+    password: ${DB_MIGRATION_PASSWORD:${DB_PASSWORD}}
     baseline-on-migrate: false
     locations: classpath:db/migration
 
@@ -48,6 +48,15 @@ liam:
   restaurant:
     guest-order:
       expiration-hours: ${LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS:24}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  paths-to-match: /api/**
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
 
 management:
   endpoints:

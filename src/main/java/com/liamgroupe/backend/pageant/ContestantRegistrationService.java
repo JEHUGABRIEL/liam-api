@@ -7,7 +7,7 @@ import com.liamgroupe.backend.pageant.dto.ContestantRegistrationResponse;
 import com.liamgroupe.backend.pageant.entity.ContestantRegistration;
 import com.liamgroupe.backend.pageant.entity.RegistrationStatus;
 import com.liamgroupe.backend.pageant.repository.ContestantRegistrationRepository;
-import com.liamgroupe.backend.shared.config.SupabaseLocalTest;
+import com.liamgroupe.backend.shared.config.LocalSupabase;
 import com.liamgroupe.backend.shared.config.SupabaseProperties;
 import com.liamgroupe.backend.shared.exception.BusinessRuleException;
 import com.liamgroupe.backend.shared.exception.ConflictException;
@@ -68,7 +68,7 @@ public class ContestantRegistrationService {
             ContestantRegistrationRepository registrations, CurrentUserProvider currentUser,
             SupabaseProperties supabase, @Value("${liam.pageant.min-age}") int minAge, Environment environment) {
         this(editions, registrations, currentUser, supabase.url(), minAge, Clock.systemUTC(),
-                SupabaseLocalTest.allowsHttp(environment, supabase.url()));
+                LocalSupabase.allowsHttp(environment, supabase.url()));
     }
 
     ContestantRegistrationService(PageantEditionService editions, ContestantRegistrationRepository registrations,
