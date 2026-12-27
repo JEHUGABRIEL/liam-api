@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
@@ -69,6 +70,7 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Profile("!neon-poc | prod")
     JwtDecoder jwtDecoder(SupabaseProperties properties) {
         String issuer = properties.url().resolve("/auth/v1").toString();
         NimbusJwtDecoder decoder = NimbusJwtDecoder
@@ -83,6 +85,7 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Profile("!neon-poc | prod")
     JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
