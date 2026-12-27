@@ -10,6 +10,10 @@ on:
       run_e2e:
         type: boolean
         default: false
+      frontend_ref:
+        description: Frontend commit, tag or branch for an isolated E2E run
+        type: string
+        default: ''
   workflow_call:
     inputs:
       run_e2e:
@@ -83,7 +87,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: JEHUGABRIEL/liam-groupe
-          ref: ${{ vars.E2E_FRONTEND_REF || '38831f89c6017214a9a69abe2a256f7f83118780' }}
+          ref: ${{ inputs.frontend_ref || vars.E2E_FRONTEND_REF || '38831f89c6017214a9a69abe2a256f7f83118780' }}
           path: frontend
           persist-credentials: false
       - uses: actions/setup-node@v4

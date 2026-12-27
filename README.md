@@ -7,6 +7,7 @@ Socle du monolithe modulaire LIAM Groupe, construit avec Spring Boot 3.3 et Java
 - JDK 21. Vérifier avec `java -version`.
 - Apache Maven 3.6.3 ou supérieur. Vérifier avec `mvn -version`.
 - Docker pour les services du développement local qui en ont besoin.
+- Node.js 22 et npm pour le frontend Next.js et les tests Playwright.
 - Accès à PostgreSQL sur Neon ou à une instance PostgreSQL locale. Les tests HTTP de `mvn clean verify` utilisent une configuration autonome.
 - Variables Supabase Auth et Storage pour le lancement de l’application.
 
@@ -311,4 +312,11 @@ com.liamgroupe.backend
 
 ## Architecture
 
-Voir le [registre des décisions d’architecture](docs/adr/README.md).
+Les quatre slices métier sont `shop`, `restaurant`, `fitness` et `pageant`. Le frontend Next.js appelle l’API Spring Boot. PostgreSQL métier est hébergé sur Neon, avec Supabase pour Auth et Storage.
+
+- [Architecture et flux](docs/architecture.md) et [décisions ADR-01 à ADR-11](docs/adr/README.md)
+- [Environnements dev, staging et prod](docs/environments.md)
+- [Contrat OpenAPI et Swagger de staging](docs/api/README.md)
+- [Runbook de déploiement et reprise](docs/runbook.md)
+- [Guide du back-office](docs/user-guide-admin.md) et [gestion des précommandes WhatsApp](docs/user-guide-whatsapp.md)
+- [Journal des versions](CHANGELOG.md)

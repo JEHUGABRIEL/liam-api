@@ -20,7 +20,21 @@ for ((attempt=1; attempt<=60; attempt++)); do
     live)
       http_body=$(curl --fail --silent --show-error --max-time 20 --retry 3 --retry-all-errors "${BACKEND_URL%/}/api/health")
       jq -e '.status == "UP"' <<<"$http_body" >/dev/null
-      printf 'Image: `%s`\n\nRender deploy: `%s`\n\nHealth: UP\n' "$IMAGE_URL" "$deploy_id" >> "$GITHUB_STEP_SUMMARY"
+      plans=$(curl --fail --silent --show-error --max-time 20 "${BACKEND_URL%/}/api/fitness/plans")
+      jq -e 'type == "array"' <<<"$plans" >/dev/null
+
+      pageant_body=$(mktemp)
+      trap 'rm -f "$pageant_body"' EXIT
+      pageant_status=$(curl --silent --show-error --max-time 20 -o "$pageant_body" \
+        --write-out '%{http_code}' "${BACKEND_URL%/}/api/pageant/editions/current")
+      case "$pageant_status" in
+        200) jq -e '.registrationOpen == true' "$pageant_body" >/dev/null ;;
+        404) jq -e '.code == "NO_OPEN_EDITION"' "$pageant_body" >/dev/null ;;
+        *) echo "::error::Unexpected current pageant HTTP status $pageant_status."; exit 1 ;;
+      esac
+
+      printf 'Image: `%s`\n\nRender deploy: `%s`\n\nHealth: UP\n\nFitness plans: OK\n\nCurrent pageant: HTTP %s\n' \
+        "$IMAGE_URL" "$deploy_id" "$pageant_status" >> "$GITHUB_STEP_SUMMARY"
       exit 0
       ;;
     build_failed|update_failed|pre_deploy_failed|canceled|deactivated)

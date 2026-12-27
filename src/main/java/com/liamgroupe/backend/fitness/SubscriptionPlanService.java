@@ -7,6 +7,7 @@ import com.liamgroupe.backend.fitness.dto.UpdateSubscriptionPlanRequest;
 import com.liamgroupe.backend.fitness.entity.SubscriptionPlan;
 import com.liamgroupe.backend.fitness.repository.SubscriptionPlanRepository;
 import com.liamgroupe.backend.shared.exception.ResourceNotFoundException;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,11 @@ public class SubscriptionPlanService {
                 .map(plan -> new SubscriptionPlanResponse(
                         plan.getId(), plan.getName(), plan.getDescription(), plan.getDurationDays(), plan.getPrice()))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SubscriptionPlanAdminResponse> listAdmin() {
+        return plans.findAll(Sort.by("id")).stream().map(SubscriptionPlanService::toAdminResponse).toList();
     }
 
     @Transactional

@@ -49,6 +49,15 @@ liam:
     guest-order:
       expiration-hours: ${LIAM_RESTAURANT_GUEST_ORDER_EXPIRATION_HOURS:24}
 
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  paths-to-match: /api/**
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
+
 management:
   endpoints:
     web:
