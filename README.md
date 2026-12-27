@@ -53,6 +53,10 @@ Compose publie le backend et PostgreSQL sur les ports locaux 8080 et 5432. `dock
 
 L’image vérifie aussi `/api/health` depuis le conteneur. Le workflow GitHub Actions **Docker smoke test** vérifie le démarrage avec Compose et avec `docker run`, sur un PostgreSQL éphémère.
 
+## Intégration et déploiement continus
+
+Le [guide CI/CD](docs/ci-cd.md) documente les checks GitHub, le déploiement Render et la procédure de rollback.
+
 ## Connexion Neon
 
 Utiliser `liam-groupe-dev` en développement et `liam-groupe-prod` en production. Chaque projet utilise PostgreSQL 16 et possède sa propre base `liam_groupe` et son propre rôle `liam_backend`.

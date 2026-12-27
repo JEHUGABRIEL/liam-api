@@ -1,0 +1,30 @@
+name: Deploy staging
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+    with:
+      run_e2e: true
+    secrets:
+      E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+
+  deploy:
+    needs: check
+    uses: ./.github/workflows/deploy-image.yml
+    with:
+      target: staging
+      publish_only: ${{ vars.STAGING_DEPLOY_ENABLED != 'true' }}
+    permissions:
+      contents: read
+      packages: write

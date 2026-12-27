@@ -1,0 +1,62 @@
+name: Deploy backend image
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+      publish_only:
+        default: false
+        type: boolean
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.target }}
+      url: ${{ vars.BACKEND_URL }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Render configuration
+        if: '!inputs.publish_only'
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+        run: |
+          [[ -n "$DEPLOY_TOKEN" && "$RENDER_SERVICE_ID" =~ ^srv-[a-z0-9]+$ && "$BACKEND_URL" =~ ^https://[a-zA-Z0-9.-]+/?$ ]] || {
+            echo "::error::Configure DEPLOY_TOKEN, RENDER_SERVICE_ID and BACKEND_URL in the GitHub environment."
+            exit 1
+          }
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select GHCR repository
+        id: registry
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Build and publish Docker image
+        uses: docker/build-push-action@v6
+        id: image
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.registry.outputs.name }}:sha-${{ github.sha }}
+      - name: Deploy and smoke test
+        if: '!inputs.publish_only'
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+          IMAGE_URL: ${{ steps.registry.outputs.name }}@${{ steps.image.outputs.digest }}
+        run: bash scripts/deploy-render.sh
