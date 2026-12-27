@@ -8,7 +8,9 @@ Le dispositif de recette vise un coût de 0 €. `JEHUGABRIEL` est responsable d
 | Staging | Render Free, service dédié à raccorder | Preview Vercel dédiée à `develop`, à raccorder | Projet hébergé `liam-staging`, à créer après libération d’une place Free | [liam-staging-db](https://console.neon.tech/app/projects/long-bread-41722728) |
 | Prod | Service Render séparé à créer après validation du budget | Vercel `main`, activation commerciale en attente | `https://qigssedaoxxjbljylbuq.supabase.co`, projet LIAM actif réservé à la production | [liam-prod-db](https://console.neon.tech/app/projects/snowy-hat-16066527) |
 
-Les E2E utilisent la branche Neon `test`, base `liam_e2e`, et l’instance Docker `liam-test`. Les Previews Vercel de PR sont destinées aux données de staging. Garder les variables de production dans le seul environnement Vercel Production. Le plan Hobby réserve l’usage aux projets personnels ou non commerciaux. Une mise en service commerciale nécessite un hébergement compatible avec cet usage. [Conditions Vercel](https://vercel.com/legal/terms)
+**Recette à 0 €.** Tant que les deux places Supabase Free sont occupées, la recette des huit parcours se déroule dans GitHub Actions. Elle utilise la branche Neon `test`, base `liam_e2e`, et l’instance Supabase Docker `liam-test`, créée pour la suite. La base Neon staging reste disponible pour vérifier les migrations et les restaurations. Le déploiement Render staging et les Previews Vercel qui doivent lui être raccordées attendent un projet Supabase staging distinct. [Quota Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase)
+
+Garder les variables de production dans le seul environnement Vercel Production. Le plan Hobby réserve l’usage aux projets personnels ou non commerciaux. Une mise en service commerciale nécessite un hébergement compatible avec cet usage. [Conditions Vercel](https://vercel.com/legal/terms)
 
 ## Dev local
 
