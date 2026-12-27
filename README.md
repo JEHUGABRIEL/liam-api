@@ -57,6 +57,8 @@ L’image vérifie aussi `/api/health` depuis le conteneur. Le workflow GitHub A
 
 Le [guide CI/CD](docs/ci-cd.md) documente les checks GitHub, le déploiement Render et la procédure de rollback.
 
+Le [guide des environnements](docs/environments.md) décrit les ressources isolées, leur état et la rotation des secrets.
+
 ## Connexion Neon
 
 Utiliser `liam-groupe-dev` en développement et `liam-groupe-prod` en production. Chaque projet utilise PostgreSQL 16 et possède sa propre base `liam_groupe` et son propre rôle `liam_backend`.

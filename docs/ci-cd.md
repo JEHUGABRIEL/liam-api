@@ -25,7 +25,7 @@ Pour initialiser staging, laisser `STAGING_DEPLOY_ENABLED` désactivée lors du 
 | --- | --- |
 | Variables de l’environnement GitHub | `RENDER_SERVICE_ID` et `BACKEND_URL` |
 | Secrets de l’environnement GitHub | `DEPLOY_TOKEN`, avec les droits Render de déclenchement et de lecture des déploiements |
-| Variables du service Render | `DB_URL`, `DB_MIGRATION_URL`, `DB_USERNAME`, `DB_PASSWORD`, `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LIAM_WHATSAPP_SHOP_NUMBER`, `LIAM_WHATSAPP_RESTAURANT_NUMBER` et `LIAM_CORS_ALLOWED_ORIGINS` |
+| Variables du service Render | `DB_URL`, `DB_MIGRATION_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD`, `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LIAM_WHATSAPP_SHOP_NUMBER`, `LIAM_WHATSAPP_RESTAURANT_NUMBER` et `LIAM_CORS_ALLOWED_ORIGINS` |
 | Variables frontend | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` du même environnement |
 
 Le workflow construit une image Linux amd64 et la publie sur GHCR avec le SHA Git. Render déploie le digest exact. Flyway migre au démarrage et réessaie jusqu’à 50 fois d’obtenir le verrou, avec un réglage possible via `FLYWAY_LOCK_RETRY_COUNT`. La CI attend le statut Render `live`, puis vérifie `/api/health`. En production, le premier succès crée `v1.0.0` et les déploiements suivants incrémentent le correctif. Relancer le même commit conserve son tag.

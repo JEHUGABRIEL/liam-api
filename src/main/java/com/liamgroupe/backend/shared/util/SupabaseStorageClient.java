@@ -1,7 +1,7 @@
 package com.liamgroupe.backend.shared.util;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.liamgroupe.backend.shared.config.SupabaseLocalTest;
+import com.liamgroupe.backend.shared.config.LocalSupabase;
 import com.liamgroupe.backend.shared.config.SupabaseProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -35,7 +35,7 @@ public class SupabaseStorageClient {
 
     @Autowired
     public SupabaseStorageClient(RestClient.Builder builder, SupabaseProperties properties, Environment environment) {
-        this(builder, properties, SupabaseLocalTest.allowsHttp(environment, properties.url()));
+        this(builder, properties, LocalSupabase.allowsHttp(environment, properties.url()));
     }
 
     private SupabaseStorageClient(RestClient.Builder builder, SupabaseProperties properties, boolean localTest) {
