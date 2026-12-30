@@ -2,7 +2,7 @@
 
 La branche `deploy/recette-client` des deux dépôts combine le TICKET-030 avec le prototype Neon Auth et Object Storage. Les déploiements Render partent de cette branche et sont déclenchés manuellement.
 
-- [Site de recette](https://liam-groupe-recette.onrender.com/fr) · Next.js sur Render Free.
+- [Site de recette](https://liam-groupe.onrender.com/fr) · Next.js sur Render Free.
 - [API de recette](https://liam-groupe-recette-api.onrender.com/api/health) · Spring Boot, profils `staging,neon-poc`, sur Render Free.
 - [Swagger de recette](https://liam-groupe-recette-api.onrender.com/swagger-ui.html).
 - [Branche frontend](https://github.com/JEHUGABRIEL/liam-groupe/tree/deploy/recette-client).
